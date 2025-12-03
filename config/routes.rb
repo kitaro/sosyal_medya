@@ -1,10 +1,148 @@
 Rails.application.routes.draw do
-  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
+  # Health check endpoint
+  get 'up' => 'rails/health#show', as: :rails_health_check
 
-  # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
-  # Can be used by load balancers and uptime monitors to verify that the app is live.
-  get "up" => "rails/health#show", as: :rails_health_check
+  # API routes
+  namespace :api do
+    namespace :v1 do
+      # Authentication
+      post 'login', to: 'sessions#create'
+      delete 'logout', to: 'sessions#destroy'
+      get 'me', to: 'sessions#me'
 
-  # Defines the root path route ("/")
-  # root "posts#index"
+      # User Registration
+      post 'users', to: 'users#create', as: :register
+
+      # Email Verification
+      post 'verify_email', to: 'verifications#verify_email'
+      post 'resend_verification', to: 'verifications#resend_verification'
+
+      # Password Reset
+      post 'forgot_password', to: 'passwords#forgot'
+      post 'reset_password', to: 'passwords#reset'
+
+      # Users
+      resources :users, only: [:show, :update] do
+        member do
+          get 'followers'
+          get 'following'
+          get 'posts'
+        end
+
+        # Follow/Unfollow
+        post 'follow', to: 'followships#create'
+        delete 'follow', to: 'followships#destroy'
+      end
+
+      # Follow Requests (for private accounts)
+      get 'follow_requests', to: 'followships#pending_requests'
+      post 'follow_requests/:id/accept', to: 'followships#accept'
+      post 'follow_requests/:id/reject', to: 'followships#reject'
+
+      # User Preferences
+      resource :preferences, only: [:show, :update]
+
+      # User Stats
+      get 'stats', to: 'user_stats#show'
+
+      # Posts
+      resources :posts do
+        member do
+          # Like
+          post 'like', to: 'likes#create'
+          delete 'like', to: 'likes#destroy'
+
+          # Repost
+          post 'repost', to: 'reposts#create'
+
+          # Bookmark
+          post 'bookmark', to: 'bookmarks#create'
+        end
+
+        # Comments
+        resources :comments, only: [:index, :create]
+
+        # Get users who liked
+        get 'likes', to: 'likes#index', on: :member
+      end
+
+      # Comments
+      resources :comments, only: [:show, :update, :destroy]
+
+      # Reposts
+      resources :reposts, only: [:index, :destroy]
+
+      # Bookmarks
+      resources :bookmarks, only: [:index, :destroy] do
+        collection do
+          get 'collections'
+        end
+      end
+
+      # Categories
+      resources :categories, only: [:index, :show, :create, :update, :destroy] do
+        member do
+          get 'posts'
+        end
+
+        collection do
+          get 'system'
+          get 'user_created'
+        end
+      end
+
+      # Notifications
+      resources :notifications, only: [:index, :show] do
+        member do
+          post 'read', to: 'notifications#mark_as_read'
+        end
+
+        collection do
+          post 'read_all', to: 'notifications#mark_all_as_read'
+          get 'unread_count'
+        end
+      end
+
+      # Search
+      get 'search', to: 'search#index'
+      get 'search/users', to: 'search#users'
+      get 'search/posts', to: 'search#posts'
+      get 'search/categories', to: 'search#categories'
+
+      # Trending
+      get 'trending/posts', to: 'trending#posts'
+      get 'trending/users', to: 'trending#users'
+      get 'trending/categories', to: 'trending#categories'
+
+      # Feed
+      get 'feed', to: 'posts#index'
+      get 'feed/following', to: 'feed#following'
+      get 'feed/discover', to: 'feed#discover'
+
+      # Admin Routes (with authentication middleware)
+      namespace :admin do
+        resources :users do
+          member do
+            post 'suspend'
+            post 'activate'
+            delete 'delete_account'
+          end
+        end
+
+        resources :posts do
+          member do
+            delete 'remove'
+          end
+        end
+
+        resources :categories, only: [:create, :update, :destroy]
+
+        get 'dashboard', to: 'dashboard#index'
+        get 'stats', to: 'dashboard#stats'
+      end
+    end
+  end
+  
+  # Root path
+  root 'api/v1/posts#index'
 end
