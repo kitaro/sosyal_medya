@@ -1,0 +1,56 @@
+class Post < ApplicationRecord
+  belongs_to :user
+  belongs_to :primary_category, class_name: 'Category'
+
+  has_many :post_categories, dependent: :destroy
+  has_many :categories, through: :post_categories
+  has_many :post_images, dependent: :destroy
+  has_many :post_media, dependent: :destroy
+  has_many :comments, dependent: :destroy
+  has_many :likes, dependent: :destroy
+  has_many :reposts, foreign_key: 'original_post_id', dependent: :destroy
+  has_many :bookmarks, dependent: :destroy
+
+  validates :content, length: { maximum: 5000 }, allow_blank: true
+  validates :visibility, inclusion: { in: %w[public followers private] }
+
+  scope :visible_to_public, -> { where(visibility: 'public') }
+  scope :recent, -> { order(created_at: :desc) }
+
+  after_create :increment_user_posts_count
+  after_destroy :decrement_user_posts_count
+
+  # Check if user can view this post
+  def visible_to?(viewer)
+    return true if user == viewer
+    return true if visibility == 'public'
+    return false if visibility == 'private'
+    
+    # visibility == 'followers'
+    viewer && user.followers.include?(viewer)
+  end
+
+  def liked_by?(user)
+    likes.exists?(user_id: user.id)
+  end
+
+  def bookmarked_by?(user)
+    bookmarks.exists?(user_id: user.id)
+  end
+
+  def all_media
+    images = post_images.map { |img| { type: 'image', data: img, position: img.position } }
+    media = post_media.map { |m| { type: m.media_type, data: m, position: m.position } }
+    (images + media).sort_by { |m| m[:position] }
+  end
+
+  private
+
+  def increment_user_posts_count
+    user.stat.increment_posts!
+  end
+
+  def decrement_user_posts_count
+    user.stat.decrement_posts!
+  end
+end
