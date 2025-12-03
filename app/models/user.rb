@@ -91,6 +91,22 @@ class User < ApplicationRecord
     preference.profile_visibility == 'private'
   end
 
+  # Admin check - implement based on your needs
+  def admin?
+    # Option 1: Check email domain
+    # email.end_with?('@admin.example.com')
+
+    # Option 2: Check for admin role (requires roles table)
+    # roles.exists?(name: 'admin')
+
+    # Option 3: Hardcoded admin emails (simple but not scalable)
+    # ['admin@example.com', 'superadmin@example.com'].include?(email)
+
+    # Option 4: Check boolean flag (add is_admin column to users table)
+    # Migration needed: add_column :users, :is_admin, :boolean, default: false
+    is_admin == true
+  end
+
   private
 
   def create_associated_records
