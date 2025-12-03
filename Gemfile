@@ -48,3 +48,12 @@ group :development, :test do
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
 end
+
+# Authentication
+gem 'bcrypt', '~> 3.1.7'
+
+# Pagination
+gem 'kaminari'
+
+# CORS (frontend için)
+gem 'rack-cors'

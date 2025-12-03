@@ -1,0 +1,291 @@
+# This file is auto-generated from the current state of the database. Instead
+# of editing this file, please use the migrations feature of Active Record to
+# incrementally modify your database, and then regenerate this schema definition.
+#
+# This file is the source Rails uses to define your schema when running `bin/rails
+# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to
+# be faster and is potentially less error prone than running all of your
+# migrations from scratch. Old migrations may fail to apply correctly if those
+# migrations use external dependencies or application code.
+#
+# It's strongly recommended that you check this file into your version control system.
+
+ActiveRecord::Schema[8.1].define(version: 2025_12_03_160228) do
+  # These are extensions that must be enabled in order to support this database
+  enable_extension "pg_catalog.plpgsql"
+
+  create_table "bookmarks", force: :cascade do |t|
+    t.string "collection_name"
+    t.datetime "created_at", null: false
+    t.text "notes"
+    t.bigint "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["collection_name"], name: "index_bookmarks_on_collection_name"
+    t.index ["created_at"], name: "index_bookmarks_on_created_at"
+    t.index ["post_id"], name: "index_bookmarks_on_post_id"
+    t.index ["user_id", "post_id", "collection_name"], name: "index_bookmarks_on_user_post_collection", unique: true
+    t.index ["user_id"], name: "index_bookmarks_on_user_id"
+  end
+
+  create_table "categories", force: :cascade do |t|
+    t.string "color"
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "icon"
+    t.boolean "is_public", default: true
+    t.string "name", null: false
+    t.integer "posts_count", default: 0, null: false
+    t.string "slug", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id"
+    t.index ["name", "user_id"], name: "index_categories_on_name_and_user_id", unique: true, where: "(user_id IS NOT NULL)"
+    t.index ["name"], name: "index_categories_on_name", unique: true, where: "(user_id IS NULL)"
+    t.index ["slug"], name: "index_categories_on_slug"
+    t.index ["user_id"], name: "index_categories_on_user_id"
+  end
+
+  create_table "comments", force: :cascade do |t|
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.bigint "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["post_id"], name: "index_comments_on_post_id"
+    t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "followships", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "followed_id", null: false
+    t.bigint "follower_id", null: false
+    t.string "status", default: "accepted", null: false
+    t.datetime "updated_at", null: false
+    t.index ["followed_id", "status"], name: "index_followships_on_followed_id_and_status"
+    t.index ["followed_id"], name: "index_followships_on_followed_id"
+    t.index ["follower_id", "followed_id"], name: "index_followships_on_follower_id_and_followed_id", unique: true
+    t.index ["follower_id"], name: "index_followships_on_follower_id"
+    t.index ["status"], name: "index_followships_on_status"
+  end
+
+  create_table "likes", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["post_id"], name: "index_likes_on_post_id"
+    t.index ["user_id", "post_id"], name: "index_likes_on_user_id_and_post_id", unique: true
+    t.index ["user_id"], name: "index_likes_on_user_id"
+  end
+
+  create_table "notifications", force: :cascade do |t|
+    t.bigint "actor_id", null: false
+    t.text "content"
+    t.datetime "created_at", null: false
+    t.bigint "notifiable_id", null: false
+    t.string "notifiable_type", null: false
+    t.string "notification_type", null: false
+    t.datetime "read_at"
+    t.bigint "recipient_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["actor_id"], name: "index_notifications_on_actor_id"
+    t.index ["created_at"], name: "index_notifications_on_created_at"
+    t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable_type_and_notifiable_id"
+    t.index ["read_at"], name: "index_notifications_on_read_at"
+    t.index ["recipient_id"], name: "index_notifications_on_recipient_id"
+  end
+
+  create_table "post_categories", force: :cascade do |t|
+    t.bigint "category_id", null: false
+    t.datetime "created_at", null: false
+    t.bigint "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["category_id"], name: "index_post_categories_on_category_id"
+    t.index ["post_id", "category_id"], name: "index_post_categories_on_post_id_and_category_id", unique: true
+    t.index ["post_id"], name: "index_post_categories_on_post_id"
+  end
+
+  create_table "post_images", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "image_url", null: false
+    t.integer "position", default: 0
+    t.bigint "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id"], name: "index_post_images_on_post_id"
+  end
+
+  create_table "post_media", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.json "media_data"
+    t.string "media_type", null: false
+    t.string "media_url"
+    t.integer "position", default: 0
+    t.bigint "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["media_type"], name: "index_post_media_on_media_type"
+    t.index ["position"], name: "index_post_media_on_position"
+    t.index ["post_id"], name: "index_post_media_on_post_id"
+  end
+
+  create_table "posts", force: :cascade do |t|
+    t.integer "comments_count", default: 0, null: false
+    t.text "content"
+    t.datetime "created_at", null: false
+    t.integer "likes_count", default: 0, null: false
+    t.bigint "primary_category_id", null: false
+    t.integer "reposts_count", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "visibility", default: "public", null: false
+    t.index ["created_at"], name: "index_posts_on_created_at"
+    t.index ["primary_category_id"], name: "index_posts_on_primary_category_id"
+    t.index ["user_id"], name: "index_posts_on_user_id"
+    t.index ["visibility"], name: "index_posts_on_visibility"
+  end
+
+  create_table "reposts", force: :cascade do |t|
+    t.text "comment"
+    t.datetime "created_at", null: false
+    t.bigint "original_post_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["created_at"], name: "index_reposts_on_created_at"
+    t.index ["original_post_id"], name: "index_reposts_on_original_post_id"
+    t.index ["user_id", "original_post_id", "comment"], name: "index_reposts_on_user_post_comment", unique: true
+    t.index ["user_id"], name: "index_reposts_on_user_id"
+  end
+
+  create_table "user_login_logs", force: :cascade do |t|
+    t.string "browser"
+    t.string "city"
+    t.string "country"
+    t.datetime "created_at", null: false
+    t.string "device_type"
+    t.string "failure_reason"
+    t.string "ip_address"
+    t.datetime "logged_out_at"
+    t.boolean "login_successful", default: true
+    t.string "os"
+    t.integer "session_duration"
+    t.datetime "updated_at", null: false
+    t.text "user_agent"
+    t.bigint "user_id", null: false
+    t.index ["created_at"], name: "index_user_login_logs_on_created_at"
+    t.index ["ip_address"], name: "index_user_login_logs_on_ip_address"
+    t.index ["login_successful"], name: "index_user_login_logs_on_login_successful"
+    t.index ["user_id"], name: "index_user_login_logs_on_user_id"
+  end
+
+  create_table "user_preferences", force: :cascade do |t|
+    t.boolean "allow_tagging", default: true
+    t.datetime "created_at", null: false
+    t.boolean "email_notifications", default: true
+    t.string "locale", default: "en"
+    t.json "notification_settings"
+    t.json "privacy_settings"
+    t.string "profile_visibility", default: "public"
+    t.boolean "push_notifications", default: true
+    t.boolean "show_online_status", default: true
+    t.boolean "sms_notifications", default: false
+    t.string "theme", default: "light"
+    t.string "timezone", default: "UTC"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["user_id"], name: "index_user_preferences_on_user_id"
+  end
+
+  create_table "user_profiles", force: :cascade do |t|
+    t.string "avatar_url"
+    t.text "bio"
+    t.date "birth_date"
+    t.string "city"
+    t.string "country"
+    t.string "cover_photo_url"
+    t.datetime "created_at", null: false
+    t.string "full_name"
+    t.string "gender"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "website"
+    t.index ["country"], name: "index_user_profiles_on_country"
+    t.index ["user_id"], name: "index_user_profiles_on_user_id"
+  end
+
+  create_table "user_stats", force: :cascade do |t|
+    t.integer "comments_received_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.integer "followers_count", default: 0, null: false
+    t.integer "following_count", default: 0, null: false
+    t.datetime "last_activity_at"
+    t.datetime "last_sign_in_at"
+    t.string "last_sign_in_ip"
+    t.integer "likes_received_count", default: 0, null: false
+    t.integer "posts_count", default: 0, null: false
+    t.integer "reposts_received_count", default: 0, null: false
+    t.integer "sign_in_count", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["followers_count"], name: "index_user_stats_on_followers_count"
+    t.index ["posts_count"], name: "index_user_stats_on_posts_count"
+    t.index ["user_id"], name: "index_user_stats_on_user_id"
+  end
+
+  create_table "user_tokens", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "created_country"
+    t.string "created_ip_address"
+    t.datetime "expires_at"
+    t.string "token", null: false
+    t.string "token_type", null: false
+    t.datetime "updated_at", null: false
+    t.datetime "used_at"
+    t.string "used_country"
+    t.string "used_ip_address"
+    t.bigint "user_id", null: false
+    t.index ["created_ip_address"], name: "index_user_tokens_on_created_ip_address"
+    t.index ["expires_at"], name: "index_user_tokens_on_expires_at"
+    t.index ["token"], name: "index_user_tokens_on_token", unique: true
+    t.index ["token_type"], name: "index_user_tokens_on_token_type"
+    t.index ["used_at"], name: "index_user_tokens_on_used_at"
+    t.index ["used_ip_address"], name: "index_user_tokens_on_used_ip_address"
+    t.index ["user_id"], name: "index_user_tokens_on_user_id"
+  end
+
+  create_table "users", force: :cascade do |t|
+    t.string "account_status", default: "active", null: false
+    t.datetime "created_at", null: false
+    t.string "email", null: false
+    t.boolean "email_verified", default: false, null: false
+    t.string "password_digest", null: false
+    t.datetime "updated_at", null: false
+    t.string "username", null: false
+    t.index ["account_status"], name: "index_users_on_account_status"
+    t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["username"], name: "index_users_on_username", unique: true
+  end
+
+  add_foreign_key "bookmarks", "posts"
+  add_foreign_key "bookmarks", "users"
+  add_foreign_key "categories", "users"
+  add_foreign_key "comments", "posts"
+  add_foreign_key "comments", "users"
+  add_foreign_key "followships", "users", column: "followed_id"
+  add_foreign_key "followships", "users", column: "follower_id"
+  add_foreign_key "likes", "posts"
+  add_foreign_key "likes", "users"
+  add_foreign_key "notifications", "users", column: "actor_id"
+  add_foreign_key "notifications", "users", column: "recipient_id"
+  add_foreign_key "post_categories", "categories"
+  add_foreign_key "post_categories", "posts"
+  add_foreign_key "post_images", "posts"
+  add_foreign_key "post_media", "posts"
+  add_foreign_key "posts", "categories", column: "primary_category_id"
+  add_foreign_key "posts", "users"
+  add_foreign_key "reposts", "posts", column: "original_post_id"
+  add_foreign_key "reposts", "users"
+  add_foreign_key "user_login_logs", "users"
+  add_foreign_key "user_preferences", "users"
+  add_foreign_key "user_profiles", "users"
+  add_foreign_key "user_stats", "users"
+  add_foreign_key "user_tokens", "users"
+end
