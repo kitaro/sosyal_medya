@@ -32,7 +32,17 @@ module Api
               user: {
                 id: @user.id,
                 username: @user.username,
-                email: @user.email
+                email: @user.email,
+                profile: {
+                  full_name: @user.profile&.full_name,
+                  bio: @user.profile&.bio,
+                  avatar_url: @user.profile&.avatar_url,
+                  city: @user.profile&.city,
+                  country: @user.profile&.country,
+                  website: @user.profile&.website,
+                  cover_photo_url: @user.profile&.cover_photo_url,
+                  birth_date: @user.profile&.birth_date
+                }
               }
             }
           else
