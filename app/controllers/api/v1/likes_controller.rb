@@ -1,13 +1,12 @@
 module Api
   module V1
     class LikesController < ApplicationController
-      # POST /api/v1/posts/:post_id/like
+      # POST /api/v1/posts/:id/like
       def create
-        @post = Post.find(params[:post_id])
+        @post = Post.find(params[:id])
         @like = current_user.likes.build(post: @post)
 
         if @like.save
-          # Create notification
           unless @post.user == current_user
             Notification.create!(
               recipient: @post.user,
@@ -24,9 +23,9 @@ module Api
         end
       end
 
-      # DELETE /api/v1/posts/:post_id/like
+      # DELETE /api/v1/posts/:id/like
       def destroy
-        @post = Post.find(params[:post_id])
+        @post = Post.find(params[:id])
         @like = current_user.likes.find_by!(post: @post)
 
         @like.destroy
