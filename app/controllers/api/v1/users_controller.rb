@@ -24,7 +24,7 @@ module Api
           token = UserToken.create!(
             user: @user,
             token: UserToken.generate_token,
-            token_type: 'email_verification',
+            token_type: "email_verification",
             expires_at: 24.hours.from_now,
             created_ip_address: request.remote_ip,
             created_country: get_country_from_ip(request.remote_ip)
@@ -34,7 +34,7 @@ module Api
           # UserMailer.verification_email(@user, token.token).deliver_later
 
           render json: {
-            message: 'User created successfully. Please check your email for verification.',
+            message: "User created successfully. Please check your email for verification.",
             user: user_json(@user)
           }, status: :created
         else
@@ -57,7 +57,7 @@ module Api
       def followers
         @user = User.find(params[:id])
         @followers = @user.followers
-                          .where(followships: { status: 'accepted' })
+                          .where(followships: { status: "accepted" })
                           .includes(:user_profile)
                           .page(params[:page])
                           .per(20)
@@ -72,7 +72,7 @@ module Api
       def following
         @user = User.find(params[:id])
         @following = @user.following
-                          .where(followships: { status: 'accepted' })
+                          .where(followships: { status: "accepted" })
                           .includes(:user_profile)
                           .page(params[:page])
                           .per(20)
@@ -109,7 +109,7 @@ module Api
 
       def authorize_user!(user)
         unless current_user == user
-          render json: { error: 'Unauthorized' }, status: :unauthorized
+          render json: { error: "Unauthorized" }, status: :unauthorized
         end
       end
 
@@ -127,7 +127,7 @@ module Api
 
       def get_country_from_ip(ip)
         # Implement with GeoIP gem or API
-        'TR'
+        "TR"
       end
     end
   end
