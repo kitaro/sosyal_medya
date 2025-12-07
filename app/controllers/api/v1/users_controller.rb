@@ -1,12 +1,11 @@
 module Api
   module V1
     class UsersController < ApplicationController
-      skip_before_action :authenticate_user!, only: [:create, :show]
+      skip_before_action :authenticate_user!, only: [ :create, :show ]
+      before_action :set_user, only: [ :show, :update, :posts ]
 
       # GET /api/v1/users/:id
       def show
-        @user = User.includes(:user_profile, :user_stat).find(params[:id])
-
         render json: {
           user: user_json(@user),
           profile: @user.profile,
@@ -45,7 +44,6 @@ module Api
 
       # PATCH /api/v1/users/:id
       def update
-        @user = User.find(params[:id])
         authorize_user!(@user)
 
         if @user.profile.update(profile_params)
@@ -87,7 +85,21 @@ module Api
         }
       end
 
+      # GET /api/v1/users/:id/posts
+      def posts
+        if @user
+          user_posts = @user.posts.order(created_at: :desc)
+          render json: { posts: user_posts }
+        else
+          render json: { error: "Kullanıcı bulunamadı" }, status: :not_found
+        end
+      end
+
       private
+
+      def set_user
+        @user = User.includes(:user_profile, :user_stat).find(params[:id])
+      end
 
       def user_params
         params.require(:user).permit(:email, :username, :password, :password_confirmation)
