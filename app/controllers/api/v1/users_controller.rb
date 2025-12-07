@@ -57,7 +57,6 @@ module Api
       def followers
         @user = User.find(params[:id])
         @followers = @user.followers
-                          .joins(:followships_as_follower)
                           .where(followships: { status: 'accepted' })
                           .includes(:user_profile)
                           .page(params[:page])
@@ -73,7 +72,6 @@ module Api
       def following
         @user = User.find(params[:id])
         @following = @user.following
-                          .joins(:followships_as_followed)
                           .where(followships: { status: 'accepted' })
                           .includes(:user_profile)
                           .page(params[:page])
