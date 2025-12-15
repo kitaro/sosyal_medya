@@ -44,5 +44,7 @@ module SosyalMedya
           credentials: true
       end
     end
+
+    config.middleware.use Rack::Attack
   end
 end

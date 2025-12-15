@@ -54,3 +54,6 @@ gem "kaminari"
 
 # CORS (frontend için)
 gem "rack-cors"
+
+gem "rack-attack"
+gem "redis"
