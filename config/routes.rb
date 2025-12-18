@@ -119,6 +119,10 @@ Rails.application.routes.draw do
       get 'feed/following', to: 'feed#following'
       get 'feed/discover', to: 'feed#discover'
 
+      # 🔹 Post Events (analytics)
+      resources :post_events, only: [:create]
+      post 'events', to: 'post_events#create'
+
       # Admin Routes (with authentication middleware)
       namespace :admin do
         resources :users do
