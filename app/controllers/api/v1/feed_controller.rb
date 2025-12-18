@@ -1,42 +1,44 @@
 module Api
   module V1
     class FeedController < ApplicationController
-      # GET /api/v1/feed/following
-      def following
-        @posts = Post.includes(:user, :primary_category, :post_images, :post_media)
-                    .where(user_id: current_user.following.pluck(:id))
-                    .where("visibility = 'public' OR visibility = 'followers'")
-                    .recent
-                    .page(params[:page])
-                    .per(20)
+      before_action :authenticate_user!
 
-        render json: {
-          posts: @posts.map { |p| post_json(p) },
-          meta: pagination_meta(@posts)
-        }
+      def following
+        posts = Post
+          .includes(:user, :primary_category, :post_images, :post_media)
+          .where(user_id: current_user.following.select(:id))
+          .where("visibility IN ('public', 'followers')")
+          .order(created_at: :desc)
+          .page(params[:page])
+          .per(20)
+
+        render_feed(posts)
       end
 
-      # GET /api/v1/feed/discover
       def discover
-        # Posts from users not followed, sorted by engagement
-        followed_ids = current_user.following.pluck(:id)
+        followed_ids = current_user.following.select(:id)
 
-        @posts = Post.visible_to_public
-                    .where.not(user_id: followed_ids)
-                    .where.not(user_id: current_user.id)
-                    .includes(:user, :primary_category, :post_images, :post_media)
-                    .order('(likes_count + comments_count * 2) DESC')
-                    .where('created_at > ?', 7.days.ago)
-                    .page(params[:page])
-                    .per(20)
+        posts = Post
+          .visible_to_public
+          .where.not(user_id: followed_ids)
+          .where.not(user_id: current_user.id)
+          .includes(:user, :primary_category, :post_images, :post_media)
+          .discover_window
+          .engagement_score
+          .page(params[:page])
+          .per(20)
 
-        render json: {
-          posts: @posts.map { |p| post_json(p) },
-          meta: pagination_meta(@posts)
-        }
+        render_feed(posts)
       end
 
       private
+
+      def render_feed(posts)
+        render json: {
+          posts: posts.map { |p| post_json(p) },
+          meta: pagination_meta(posts)
+        }
+      end
 
       def post_json(post)
         {

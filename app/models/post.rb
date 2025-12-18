@@ -16,7 +16,19 @@ class Post < ApplicationRecord
 
   scope :visible_to_public, -> { where(visibility: 'public') }
   scope :recent, -> { order(created_at: :desc) }
-
+  # ağırlık sistemi
+  scope :engagement_score, -> {
+    order(Arel.sql("likes_count + comments_count * 2 DESC"))
+  }
+  scope :discover_window, -> {
+    where("created_at > ?", 7.days.ago)
+  }
+  scope :visible_to_user, ->(user) {
+    where(
+      "visibility = 'public' OR (visibility = 'followers' AND user_id IN (?))",
+      user.following.pluck(:id)
+    )
+  }
   after_create :increment_user_posts_count
   after_destroy :decrement_user_posts_count
 
@@ -25,7 +37,7 @@ class Post < ApplicationRecord
     return true if user == viewer
     return true if visibility == 'public'
     return false if visibility == 'private'
-    
+
     # visibility == 'followers'
     viewer && user.followers.include?(viewer)
   end
