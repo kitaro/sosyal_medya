@@ -7,6 +7,19 @@ class ApplicationController < ActionController::API
   rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity
   rescue_from ActionController::ParameterMissing, with: :bad_request
 
+  # Tüm controller’larda RecordNotFound hatalarını yakala
+  rescue_from ActiveRecord::RecordNotFound do |exception|
+    Rails.logger.warn "Record not found: #{exception.class} - #{exception.message}, user_id=#{current_user&.id}"
+
+    render json: { error: "Record not found" }, status: :not_found
+  end
+
+  # Optional: diğer global hatalar
+  rescue_from ActiveRecord::RecordInvalid do |exception|
+    Rails.logger.warn "Validation failed: #{exception.record.errors.full_messages.join(', ')}"
+    render json: { error: exception.record.errors.full_messages }, status: :unprocessable_entity
+  end
+
   private
 
   def current_user

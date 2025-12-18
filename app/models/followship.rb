@@ -6,6 +6,9 @@ class Followship < ApplicationRecord
   validates :status, inclusion: { in: %w[pending accepted rejected] }
   validate :cannot_follow_self
 
+  # Kullanıcı aynı kişiyi çok hızlı takip edemesin
+  validate :follow_cooldown, on: :create
+
   scope :accepted, -> { where(status: 'accepted') }
   scope :pending, -> { where(status: 'pending') }
   scope :rejected, -> { where(status: 'rejected') }
@@ -33,6 +36,13 @@ class Followship < ApplicationRecord
   end
 
   private
+
+  def follow_cooldown
+    last_follow = Followship.where(follower_id: follower_id, followed_id: followed_id)
+                            .where("created_at > ?", 5.seconds.ago)
+                            .exists?
+    errors.add(:base, "Too fast. Wait a moment before following again") if last_follow
+  end
 
   def cannot_follow_self
     errors.add(:follower_id, "cannot follow yourself") if follower_id == followed_id
