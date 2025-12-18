@@ -3,6 +3,9 @@ module Api
     class FeedController < ApplicationController
       before_action :authenticate_user!
 
+      RAW_LIMIT = 80
+      PAGE_SIZE = 20
+
       def following
         posts = Post
           .includes(:user, :primary_category, :post_images, :post_media)
@@ -18,17 +21,23 @@ module Api
       def discover
         followed_ids = current_user.following.select(:id)
 
-        posts = Post
+        raw_posts = Post
           .visible_to_public
           .where.not(user_id: followed_ids)
           .where.not(user_id: current_user.id)
           .includes(:user, :primary_category, :post_images, :post_media)
           .discover_window
           .discover_score
-          .page(params[:page])
-          .per(20)
+          .soft_random
+          .limit(RAW_LIMIT)
 
-        render_feed(posts)
+        filtered = Feed::PostInterleaver.call(raw_posts.to_a)
+
+        paged = Kaminari.paginate_array(filtered)
+                        .page(params[:page])
+                        .per(PAGE_SIZE)
+
+        render_feed(paged)
       end
 
       private
