@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2025_12_03_170940) do
+ActiveRecord::Schema[8.1].define(version: 2025_12_18_085404) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -103,6 +103,19 @@ ActiveRecord::Schema[8.1].define(version: 2025_12_03_170940) do
     t.index ["category_id"], name: "index_post_categories_on_category_id"
     t.index ["post_id", "category_id"], name: "index_post_categories_on_post_id_and_category_id", unique: true
     t.index ["post_id"], name: "index_post_categories_on_post_id"
+  end
+
+  create_table "post_events", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "duration_ms"
+    t.integer "event_type", null: false
+    t.bigint "post_id", null: false
+    t.bigint "user_id", null: false
+    t.index ["created_at"], name: "index_post_events_on_created_at"
+    t.index ["post_id", "event_type"], name: "index_post_events_on_post_id_and_event_type"
+    t.index ["post_id"], name: "index_post_events_on_post_id"
+    t.index ["user_id", "post_id", "event_type", "created_at"], name: "index_post_events_dedup"
+    t.index ["user_id"], name: "index_post_events_on_user_id"
   end
 
   create_table "post_images", force: :cascade do |t|
