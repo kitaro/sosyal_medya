@@ -121,7 +121,6 @@ Rails.application.routes.draw do
 
       # 🔹 Post Events (analytics)
       resources :post_events, only: [:create]
-      post 'events', to: 'post_events#create'
 
       # Admin Routes (with authentication middleware)
       namespace :admin do

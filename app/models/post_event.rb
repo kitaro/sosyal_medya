@@ -1,5 +1,8 @@
 class PostEvent < ApplicationRecord
-  enum event_type: {
+  belongs_to :user
+  belongs_to :post
+
+  enum :event_type, {
     view: 0,
     like: 1,
     bookmark: 2,
