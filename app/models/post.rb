@@ -18,10 +18,24 @@ class Post < ApplicationRecord
   scope :recent, -> { order(created_at: :desc) }
   # ağırlık sistemi
   scope :engagement_score, -> {
-    order(Arel.sql("likes_count + comments_count * 2 DESC"))
+    order(Arel.sql(
+      "(likes_count * 1) +
+        (comments_count * 2) +
+        (reposts_count * 3) DESC"
+    ))
   }
-  scope :discover_window, -> {
-    where("created_at > ?", 7.days.ago)
+  # hafif bir zaman bonusu
+  scope :discover_score, -> {
+    order(Arel.sql(
+      "(likes_count * 1) +
+      (comments_count * 2) +
+      (reposts_count * 3) +
+      (CASE
+          WHEN created_at > NOW() - INTERVAL '12 HOURS' THEN 10
+          WHEN created_at > NOW() - INTERVAL '24 HOURS' THEN 5
+          ELSE 0
+        END) DESC"
+    ))
   }
   scope :visible_to_user, ->(user) {
     where(

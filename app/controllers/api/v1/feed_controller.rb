@@ -24,7 +24,7 @@ module Api
           .where.not(user_id: current_user.id)
           .includes(:user, :primary_category, :post_images, :post_media)
           .discover_window
-          .engagement_score
+          .discover_score
           .page(params[:page])
           .per(20)
 
