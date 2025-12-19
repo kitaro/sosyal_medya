@@ -46,6 +46,9 @@ class Post < ApplicationRecord
   after_create :increment_user_posts_count
   after_destroy :decrement_user_posts_count
 
+  before_validation :set_default_visibility, on: :create
+  before_validation :ensure_primary_category, on: :create
+
   # Check if user can view this post
   def visible_to?(viewer)
     return true if user == viewer
@@ -78,5 +81,27 @@ class Post < ApplicationRecord
 
   def decrement_user_posts_count
     user.stat.decrement_posts!
+  end
+
+  def set_default_visibility
+    self.visibility ||= "public"
+  end
+
+  def ensure_primary_category
+    return if primary_category_id.present?
+
+    # 1️⃣ kullanıcıya ait kategori varsa onu kullan
+    category =
+      user.categories.first ||
+      # 2️⃣ yoksa sistem default
+      Category.system_default.first ||
+      # 3️⃣ o da yoksa oluştur
+      Category.create!(
+        name: "Genel",
+        slug: "genel-#{SecureRandom.hex(4)}",
+        is_public: true
+      )
+
+    self.primary_category = category
   end
 end

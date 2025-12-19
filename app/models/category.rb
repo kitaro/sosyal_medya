@@ -16,6 +16,8 @@ class Category < ApplicationRecord
   scope :public_categories, -> { where(is_public: true) }
   scope :private_categories, -> { where(is_public: false) }
 
+  scope :system_default, -> { where(user_id: nil).order(created_at: :asc) }
+
   before_validation :generate_slug, if: -> { slug.blank? }
 
   def system_category?
