@@ -58,6 +58,55 @@ module PostSerializer
     data
   end
 
+  # Feed/profil satırlarını serialize et (UNION ALL sonuçları için)
+  # post: Post AR nesnesi, row: feed_rows hash'i
+  # liked_ids/bookmarked_ids/reposted_ids: preload edilmiş Set/Hash
+  # following_ids: opsiyonel, feed'de is_following göstermek için
+  def serialize_feed_row(post, row, liked_ids:, bookmarked_ids:, reposted_ids:, following_ids: nil)
+    user_data = {
+      id: post.user.id,
+      username: post.user.username,
+      avatar_url: post.user.user_profile&.avatar_url
+    }
+    user_data[:is_following] = following_ids.include?(post.user_id) if following_ids
+
+    data = {
+      id: post.id,
+      content: post.content,
+      likes_count: post.likes_count,
+      comments_count: post.comments_count,
+      reposts_count: post.reposts_count,
+      created_at: post.created_at,
+      user: user_data,
+      visibility: post.visibility,
+      liked_by_current_user: liked_ids.include?(post.id),
+      bookmarked_by_current_user: bookmarked_ids.include?(post.id),
+      reposted_by_current_user: reposted_ids.key?(post.id),
+      current_user_repost_id: reposted_ids[post.id],
+      images: post.post_images.map { |img| { url: img.image_url } },
+      primary_category: post.primary_category ? serialize_category_compact(post.primary_category) : nil,
+      feed_item_key: row['repost_user_id'].present? ? "repost-#{row['repost_user_id']}-#{post.id}" : "post-#{post.id}"
+    }
+
+    if row['repost_user_id'].present?
+      data[:reposted_by] = row['repost_username']
+      data[:reposted_by_id] = row['repost_user_id'].to_i
+      data[:reposted_at] = row['feed_time']
+      data[:repost_comment] = row['repost_comment'] if row['repost_comment'].present?
+    end
+
+    data
+  end
+
+  # Feed row'larından post'ları toplu yükle
+  def load_posts_from_feed_rows(feed_rows)
+    post_ids = feed_rows.map { |r| r['post_id'] }.uniq
+    posts_map = Post.includes(:primary_category, :post_images, :post_media, user: :user_profile)
+                    .where(id: post_ids)
+                    .index_by(&:id)
+    [post_ids, posts_map]
+  end
+
   # Batch preload: liked/bookmarked/reposted durumlarini 3 sorguya indir
   def preload_current_user_state(posts, user)
     return [Set.new, Set.new, {}] unless user
