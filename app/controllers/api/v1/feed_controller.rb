@@ -43,40 +43,20 @@ module Api
       private
 
       def render_feed(posts)
-        # Batch preload: liked/bookmarked durumlarini tek sorguda al
-        post_ids = posts.map(&:id)
-        liked_ids = Like.where(user_id: current_user.id, post_id: post_ids).pluck(:post_id).to_set
-        bookmarked_ids = Bookmark.where(user_id: current_user.id, post_id: post_ids).pluck(:post_id).to_set
+        liked_ids, bookmarked_ids = preload_current_user_state(posts, current_user)
 
         render json: {
-          posts: posts.map { |p| post_json(p, liked_ids, bookmarked_ids) },
+          posts: posts.map { |p|
+            serialize_post(p,
+              include_visibility: true,
+              include_reposts_count: true,
+              include_category: true,
+              include_media: true,
+              liked_post_ids: liked_ids,
+              bookmarked_post_ids: bookmarked_ids
+            )
+          },
           meta: pagination_meta(posts)
-        }
-      end
-
-      def post_json(post, liked_ids, bookmarked_ids)
-        {
-          id: post.id,
-          content: post.content,
-          visibility: post.visibility,
-          likes_count: post.likes_count,
-          comments_count: post.comments_count,
-          reposts_count: post.reposts_count,
-          created_at: post.created_at,
-          liked_by_current_user: liked_ids.include?(post.id),
-          bookmarked_by_current_user: bookmarked_ids.include?(post.id),
-          user: {
-            id: post.user.id,
-            username: post.user.username,
-            avatar_url: post.user.profile.avatar_url
-          },
-          primary_category: {
-            id: post.primary_category.id,
-            name: post.primary_category.name,
-            color: post.primary_category.color
-          },
-          images: post.post_images.map { |img| { url: img.image_url } },
-          media: post.post_media.map { |m| { type: m.media_type, url: m.media_url } }
         }
       end
     end

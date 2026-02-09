@@ -65,7 +65,17 @@ module Api
           return
         end
 
-        render json: { post: post_json(@post, detailed: true) }
+        render json: {
+          post: serialize_post(@post,
+            include_visibility: true,
+            include_reposts_count: true,
+            include_category: true,
+            include_media: true,
+            detailed_media: true,
+            include_all_categories: true,
+            include_current_user_state: true
+          )
+        }
       end
 
       # POST /api/v1/posts
@@ -87,7 +97,16 @@ module Api
             end
           end
 
-          render json: { post: post_json(@post) }, status: :created
+          render json: {
+            post: serialize_post(@post,
+              include_visibility: true,
+              include_reposts_count: true,
+              include_category: true,
+              include_media: true,
+              detailed_media: true,
+              include_current_user_state: true
+            )
+          }, status: :created
         else
           render json: { errors: @post.errors.full_messages }, status: :unprocessable_entity
         end
@@ -99,7 +118,16 @@ module Api
         authorize @post
 
         if @post.update(post_params)
-          render json: { post: post_json(@post) }
+          render json: {
+            post: serialize_post(@post,
+              include_visibility: true,
+              include_reposts_count: true,
+              include_category: true,
+              include_media: true,
+              detailed_media: true,
+              include_current_user_state: true
+            )
+          }
         else
           render json: { errors: @post.errors.full_messages }, status: :unprocessable_entity
         end
@@ -118,41 +146,6 @@ module Api
 
       def post_params
         params.require(:post).permit(:content, :primary_category_id, :visibility)
-      end
-
-      def post_json(post, detailed: false)
-        data = {
-          id: post.id,
-          content: post.content,
-          visibility: post.visibility,
-          likes_count: post.likes_count,
-          comments_count: post.comments_count,
-          reposts_count: post.reposts_count,
-          created_at: post.created_at,
-          user: {
-            id: post.user.id,
-            username: post.user.username,
-            avatar_url: post.user.profile.avatar_url
-          },
-          primary_category: {
-            id: post.primary_category.id,
-            name: post.primary_category.name,
-            color: post.primary_category.color
-          },
-          images: post.post_images.map { |img| { url: img.image_url, position: img.position } },
-          media: post.post_media.map { |m| { type: m.media_type, url: m.media_url, data: m.media_data } }
-        }
-
-        if current_user
-          data[:liked_by_current_user] = post.liked_by?(current_user)
-          data[:bookmarked_by_current_user] = post.bookmarked_by?(current_user)
-        end
-
-        if detailed
-          data[:categories] = post.categories.map { |c| { id: c.id, name: c.name } }
-        end
-
-        data
       end
     end
   end

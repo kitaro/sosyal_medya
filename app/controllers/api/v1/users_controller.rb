@@ -8,7 +8,7 @@ module Api
       # GET /api/v1/users/:id
       def show
         render json: {
-          user: user_json(@user),
+          user: serialize_user_full(@user),
           profile: @user.profile,
           stats: @user.stat,
           is_following: current_user&.following?(@user),
@@ -36,7 +36,7 @@ module Api
 
           render json: {
             message: "User created successfully. Please check your email for verification.",
-            user: user_json(@user)
+            user: serialize_user_full(@user)
           }, status: :created
         else
           render json: { errors: @user.errors.full_messages }, status: :unprocessable_entity
@@ -48,7 +48,7 @@ module Api
         authorize @user
 
         if @user.profile.update(profile_params)
-          render json: { user: user_json(@user), profile: @user.profile }
+          render json: { user: serialize_user_full(@user), profile: @user.profile }
         else
           render json: { errors: @user.profile.errors.full_messages }, status: :unprocessable_entity
         end
@@ -64,7 +64,7 @@ module Api
                           .per(20)
 
         render json: {
-          followers: @followers.map { |u| user_json(u) },
+          followers: @followers.map { |u| serialize_user_full(u) },
           total: @user.stat.followers_count,
           meta: pagination_meta(@followers)
         }
@@ -80,7 +80,7 @@ module Api
                           .per(20)
 
         render json: {
-          following: @following.map { |u| user_json(u) },
+          following: @following.map { |u| serialize_user_full(u) },
           total: @user.stat.following_count,
           meta: pagination_meta(@following)
         }
@@ -95,7 +95,7 @@ module Api
                       .per(20)
 
         render json: {
-          posts: @posts.map { |p| post_json(p) },
+          posts: @posts.map { |p| serialize_post(p, include_reposts_count: true, include_category: true) },
           meta: pagination_meta(@posts)
         }
       end
@@ -113,40 +113,6 @@ module Api
       def profile_params
         params.require(:profile).permit(:full_name, :bio, :avatar_url, :cover_photo_url, :website, :birth_date, :gender, :country, :city)
       end
-
-      def user_json(user)
-        {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          full_name: user.profile.full_name,
-          bio: user.profile.bio,
-          avatar_url: user.profile.avatar_url,
-          created_at: user.created_at
-        }
-      end
-
-      def post_json(post)
-        {
-          id: post.id,
-          content: post.content,
-          likes_count: post.likes_count,
-          comments_count: post.comments_count,
-          reposts_count: post.reposts_count,
-          created_at: post.created_at,
-          user: {
-            id: post.user.id,
-            username: post.user.username,
-            avatar_url: post.user.profile.avatar_url
-          },
-          primary_category: post.primary_category ? {
-            id: post.primary_category.id,
-            name: post.primary_category.name,
-            color: post.primary_category.color
-          } : nil
-        }
-      end
-
     end
   end
 end

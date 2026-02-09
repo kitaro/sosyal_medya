@@ -55,11 +55,7 @@ module Api
           id: comment.id,
           content: comment.content,
           created_at: comment.created_at,
-          user: {
-            id: comment.user.id,
-            username: comment.user.username,
-            avatar_url: comment.user.profile.avatar_url
-          }
+          user: serialize_user_mini(comment.user)
         }
       end
     end

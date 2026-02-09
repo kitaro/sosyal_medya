@@ -14,7 +14,11 @@ module Api
                     .per(20)
 
         render json: {
-          posts: @posts.map { |p| post_json(p) },
+          posts: @posts.map { |p|
+            serialize_post(p, include_reposts_count: true).merge(
+              engagement_score: p.likes_count * 2 + p.comments_count * 3 + p.reposts_count * 4
+            )
+          },
           meta: pagination_meta(@posts)
         }
       end
@@ -22,7 +26,6 @@ module Api
       # GET /api/v1/trending/users
       def users
         # Users with most followers gained in last 30 days
-        # This is a simplified version - you'd want to track follower changes over time
         @users = User.joins(:user_stat)
                     .includes(:user_profile, :user_stat)
                     .order('user_stats.followers_count DESC')
@@ -30,7 +33,7 @@ module Api
                     .per(20)
 
         render json: {
-          users: @users.map { |u| user_json(u) },
+          users: @users.map { |u| serialize_user_card(u).merge(posts_count: u.stat.posts_count) },
           meta: pagination_meta(@users)
         }
       end
@@ -46,48 +49,8 @@ module Api
                              .per(10)
 
         render json: {
-          categories: @categories.map { |c| category_json(c) },
+          categories: @categories.map { |c| serialize_category(c) },
           meta: pagination_meta(@categories)
-        }
-      end
-
-      private
-
-      def post_json(post)
-        {
-          id: post.id,
-          content: post.content,
-          likes_count: post.likes_count,
-          comments_count: post.comments_count,
-          reposts_count: post.reposts_count,
-          engagement_score: (post.likes_count * 2 + post.comments_count * 3 + post.reposts_count * 4),
-          created_at: post.created_at,
-          user: {
-            id: post.user.id,
-            username: post.user.username,
-            avatar_url: post.user.profile.avatar_url
-          }
-        }
-      end
-
-      def user_json(user)
-        {
-          id: user.id,
-          username: user.username,
-          full_name: user.profile.full_name,
-          avatar_url: user.profile.avatar_url,
-          followers_count: user.stat.followers_count,
-          posts_count: user.stat.posts_count
-        }
-      end
-
-      def category_json(category)
-        {
-          id: category.id,
-          name: category.name,
-          slug: category.slug,
-          color: category.color,
-          posts_count: category.posts_count
         }
       end
     end

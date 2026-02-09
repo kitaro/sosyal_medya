@@ -26,9 +26,9 @@ module Api
                              .limit(5)
 
         render json: {
-          users: @users.map { |u| user_json(u) },
+          users: @users.map { |u| serialize_user_card(u) },
           posts: @posts.map { |p| post_json(p) },
-          categories: @categories.map { |c| category_json(c) }
+          categories: @categories.map { |c| serialize_category(c) }
         }
       end
 
@@ -42,7 +42,7 @@ module Api
                     .per(20)
 
         render json: {
-          users: @users.map { |u| user_json(u) },
+          users: @users.map { |u| serialize_user_card(u) },
           meta: pagination_meta(@users)
         }
       end
@@ -73,24 +73,15 @@ module Api
                              .per(20)
 
         render json: {
-          categories: @categories.map { |c| category_json(c) },
+          categories: @categories.map { |c| serialize_category(c) },
           meta: pagination_meta(@categories)
         }
       end
 
       private
 
-      def user_json(user)
-        {
-          id: user.id,
-          username: user.username,
-          full_name: user.profile.full_name,
-          avatar_url: user.profile.avatar_url,
-          bio: user.profile.bio,
-          followers_count: user.stat&.followers_count || 0
-        }
-      end
-
+      # SearchController uses "category:" key (not "primary_category:")
+      # so post_json stays local to preserve frontend API contract
       def post_json(post)
         {
           id: post.id,
@@ -98,25 +89,11 @@ module Api
           likes_count: post.likes_count,
           comments_count: post.comments_count,
           created_at: post.created_at,
-          user: {
-            id: post.user.id,
-            username: post.user.username,
-            avatar_url: post.user.profile.avatar_url
-          },
+          user: serialize_user_mini(post.user),
           category: {
             name: post.primary_category.name,
             color: post.primary_category.color
           }
-        }
-      end
-
-      def category_json(category)
-        {
-          id: category.id,
-          name: category.name,
-          slug: category.slug,
-          posts_count: category.posts_count,
-          color: category.color
         }
       end
     end

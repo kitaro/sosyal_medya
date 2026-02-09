@@ -40,11 +40,7 @@ module Api
           content: notification.content,
           read: notification.read?,
           created_at: notification.created_at,
-          actor: {
-            id: notification.actor.id,
-            username: notification.actor.username,
-            avatar_url: notification.actor.profile.avatar_url
-          }
+          actor: serialize_user_mini(notification.actor)
         }
       end
     end

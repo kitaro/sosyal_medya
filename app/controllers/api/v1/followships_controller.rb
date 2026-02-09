@@ -63,12 +63,9 @@ module Api
       def follow_request_json(followship)
         {
           id: followship.id,
-          follower: {
-            id: followship.follower.id,
-            username: followship.follower.username,
-            full_name: followship.follower.profile.full_name,
-            avatar_url: followship.follower.profile.avatar_url
-          },
+          follower: serialize_user_mini(followship.follower).merge(
+            full_name: followship.follower.profile.full_name
+          ),
           created_at: followship.created_at
         }
       end

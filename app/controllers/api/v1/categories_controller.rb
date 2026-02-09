@@ -11,7 +11,7 @@ module Api
                              .per(50)
 
         render json: {
-          categories: @categories.map { |c| category_json(c) },
+          categories: @categories.map { |c| serialize_category(c) },
           meta: pagination_meta(@categories)
         }
       end
@@ -21,7 +21,7 @@ module Api
         @categories = Category.system.order(:name)
 
         render json: {
-          categories: @categories.map { |c| category_json(c) }
+          categories: @categories.map { |c| serialize_category(c) }
         }
       end
 
@@ -36,7 +36,7 @@ module Api
                      end
 
         render json: {
-          categories: @categories.map { |c| category_json(c) }
+          categories: @categories.map { |c| serialize_category(c) }
         }
       end
 
@@ -44,7 +44,7 @@ module Api
       def show
         @category = Category.find(params[:id])
 
-        render json: { category: category_json(@category, detailed: true) }
+        render json: { category: serialize_category(@category, detailed: true) }
       end
 
       # POST /api/v1/categories
@@ -54,7 +54,7 @@ module Api
         if @category.save
           render json: {
             message: 'Category created successfully',
-            category: category_json(@category)
+            category: serialize_category(@category)
           }, status: :created
         else
           render json: { errors: @category.errors.full_messages }, status: :unprocessable_entity
@@ -69,7 +69,7 @@ module Api
         if @category.update(category_params)
           render json: {
             message: 'Category updated successfully',
-            category: category_json(@category)
+            category: serialize_category(@category)
           }
         else
           render json: { errors: @category.errors.full_messages }, status: :unprocessable_entity
@@ -96,7 +96,7 @@ module Api
                          .per(20)
 
         render json: {
-          posts: @posts.map { |p| post_json(p) },
+          posts: @posts.map { |p| serialize_post(p) },
           meta: pagination_meta(@posts)
         }
       end
@@ -105,44 +105,6 @@ module Api
 
       def category_params
         params.require(:category).permit(:name, :description, :icon, :color, :is_public)
-      end
-
-      def category_json(category, detailed: false)
-        data = {
-          id: category.id,
-          name: category.name,
-          slug: category.slug,
-          color: category.color,
-          icon: category.icon,
-          posts_count: category.posts_count,
-          system_category: category.system_category?
-        }
-
-        if detailed
-          data[:description] = category.description
-          data[:is_public] = category.is_public if category.user_category?
-          data[:creator] = {
-            id: category.user&.id,
-            username: category.user&.username
-          } if category.user_category?
-        end
-
-        data
-      end
-
-      def post_json(post)
-        {
-          id: post.id,
-          content: post.content,
-          likes_count: post.likes_count,
-          comments_count: post.comments_count,
-          created_at: post.created_at,
-          user: {
-            id: post.user.id,
-            username: post.user.username,
-            avatar_url: post.user.profile.avatar_url
-          }
-        }
       end
     end
   end
