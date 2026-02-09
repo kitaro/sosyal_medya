@@ -4,7 +4,7 @@ module Api
       # GET /api/v1/bookmarks
       def index
         @bookmarks = current_user.bookmarks
-                                .includes(post: [:user, :primary_category])
+                                .includes(post: [{ user: :user_profile }, :primary_category])
                                 .recent
                                 .page(params[:page])
                                 .per(20)
@@ -59,14 +59,6 @@ module Api
               username: bookmark.post.user.username
             }
           }
-        }
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
         }
       end
     end

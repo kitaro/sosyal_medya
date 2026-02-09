@@ -18,7 +18,7 @@ module Api
 
         @posts = Post.visible_to_public
                     .where('content ILIKE ?', "%#{query}%")
-                    .includes(:user, :primary_category)
+                    .includes(:primary_category, user: :user_profile)
                     .recent
                     .limit(10)
 
@@ -53,7 +53,7 @@ module Api
 
         @posts = Post.visible_to_public
                     .where('content ILIKE ?', "%#{query}%")
-                    .includes(:user, :primary_category, :post_images)
+                    .includes(:primary_category, :post_images, user: :user_profile)
                     .recent
                     .page(params[:page])
                     .per(20)
@@ -87,7 +87,7 @@ module Api
           full_name: user.profile.full_name,
           avatar_url: user.profile.avatar_url,
           bio: user.profile.bio,
-          followers_count: user.stat.followers_count
+          followers_count: user.stat&.followers_count || 0
         }
       end
 
@@ -117,14 +117,6 @@ module Api
           slug: category.slug,
           posts_count: category.posts_count,
           color: category.color
-        }
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
         }
       end
     end

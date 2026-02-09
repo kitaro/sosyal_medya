@@ -65,7 +65,8 @@ module Api
 
         render json: {
           followers: @followers.map { |u| user_json(u) },
-          total: @user.stat.followers_count
+          total: @user.stat.followers_count,
+          meta: pagination_meta(@followers)
         }
       end
 
@@ -80,18 +81,23 @@ module Api
 
         render json: {
           following: @following.map { |u| user_json(u) },
-          total: @user.stat.following_count
+          total: @user.stat.following_count,
+          meta: pagination_meta(@following)
         }
       end
 
       # GET /api/v1/users/:id/posts
       def posts
-        if @user
-          user_posts = @user.posts.order(created_at: :desc)
-          render json: { posts: user_posts }
-        else
-          render json: { error: "Kullanıcı bulunamadı" }, status: :not_found
-        end
+        @posts = @user.posts
+                      .includes(:primary_category, user: :user_profile)
+                      .order(created_at: :desc)
+                      .page(params[:page])
+                      .per(20)
+
+        render json: {
+          posts: @posts.map { |p| post_json(p) },
+          meta: pagination_meta(@posts)
+        }
       end
 
       private
@@ -117,6 +123,27 @@ module Api
           bio: user.profile.bio,
           avatar_url: user.profile.avatar_url,
           created_at: user.created_at
+        }
+      end
+
+      def post_json(post)
+        {
+          id: post.id,
+          content: post.content,
+          likes_count: post.likes_count,
+          comments_count: post.comments_count,
+          reposts_count: post.reposts_count,
+          created_at: post.created_at,
+          user: {
+            id: post.user.id,
+            username: post.user.username,
+            avatar_url: post.user.profile.avatar_url
+          },
+          primary_category: post.primary_category ? {
+            id: post.primary_category.id,
+            name: post.primary_category.name,
+            color: post.primary_category.color
+          } : nil
         }
       end
 

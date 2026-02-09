@@ -5,7 +5,7 @@ module Api
       def index
         @post = Post.find(params[:post_id])
         @comments = @post.comments
-                        .includes(:user)
+                        .includes(user: :user_profile)
                         .recent
                         .page(params[:page])
                         .per(20)
@@ -60,14 +60,6 @@ module Api
             username: comment.user.username,
             avatar_url: comment.user.profile.avatar_url
           }
-        }
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
         }
       end
     end

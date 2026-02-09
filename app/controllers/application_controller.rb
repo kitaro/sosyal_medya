@@ -1,6 +1,7 @@
 class ApplicationController < ActionController::API
   include ActionController::Cookies
   include Pundit::Authorization
+  include PaginationSerializer
 
   before_action :authenticate_user!
 

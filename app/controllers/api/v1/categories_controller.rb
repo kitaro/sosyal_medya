@@ -89,7 +89,7 @@ module Api
       def posts
         @category = Category.find(params[:id])
         @posts = @category.posts
-                         .includes(:user, :post_images, :post_media)
+                         .includes(:post_images, :post_media, user: :user_profile)
                          .visible_to_public
                          .recent
                          .page(params[:page])
@@ -142,14 +142,6 @@ module Api
             username: post.user.username,
             avatar_url: post.user.profile.avatar_url
           }
-        }
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
         }
       end
     end

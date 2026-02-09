@@ -177,14 +177,6 @@ module Api
           Rails.logger.info "[ADMIN] #{current_user.username} performed #{action} on user #{target.username}"
           # Optionally: Store in admin_logs table
         end
-
-        def pagination_meta(collection)
-          {
-            current_page: collection.current_page,
-            total_pages: collection.total_pages,
-            total_count: collection.total_count
-          }
-        end
       end
     end
   end

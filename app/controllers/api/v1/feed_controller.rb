@@ -8,7 +8,7 @@ module Api
 
       def following
         posts = Post
-          .includes(:user, :primary_category, :post_images, :post_media)
+          .includes(:primary_category, :post_images, :post_media, user: :user_profile)
           .where(user_id: current_user.following.select(:id))
           .where("visibility IN ('public', 'followers')")
           .order(created_at: :desc)
@@ -25,7 +25,7 @@ module Api
           .visible_to_public
           .where.not(user_id: followed_ids)
           .where.not(user_id: current_user.id)
-          .includes(:user, :primary_category, :post_images, :post_media)
+          .includes(:primary_category, :post_images, :post_media, user: :user_profile)
           .discover_window
           .discover_score
           .soft_random
@@ -43,13 +43,18 @@ module Api
       private
 
       def render_feed(posts)
+        # Batch preload: liked/bookmarked durumlarini tek sorguda al
+        post_ids = posts.map(&:id)
+        liked_ids = Like.where(user_id: current_user.id, post_id: post_ids).pluck(:post_id).to_set
+        bookmarked_ids = Bookmark.where(user_id: current_user.id, post_id: post_ids).pluck(:post_id).to_set
+
         render json: {
-          posts: posts.map { |p| post_json(p) },
+          posts: posts.map { |p| post_json(p, liked_ids, bookmarked_ids) },
           meta: pagination_meta(posts)
         }
       end
 
-      def post_json(post)
+      def post_json(post, liked_ids, bookmarked_ids)
         {
           id: post.id,
           content: post.content,
@@ -58,8 +63,8 @@ module Api
           comments_count: post.comments_count,
           reposts_count: post.reposts_count,
           created_at: post.created_at,
-          liked_by_current_user: post.liked_by?(current_user),
-          bookmarked_by_current_user: post.bookmarked_by?(current_user),
+          liked_by_current_user: liked_ids.include?(post.id),
+          bookmarked_by_current_user: bookmarked_ids.include?(post.id),
           user: {
             id: post.user.id,
             username: post.user.username,
@@ -72,14 +77,6 @@ module Api
           },
           images: post.post_images.map { |img| { url: img.image_url } },
           media: post.post_media.map { |m| { type: m.media_type, url: m.media_url } }
-        }
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
         }
       end
     end

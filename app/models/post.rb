@@ -43,9 +43,10 @@ class Post < ApplicationRecord
   scope :soft_random, -> { order(Arel.sql('RANDOM()')) }
 
   scope :visible_to_user, ->(user) {
+    following_ids = Followship.where(follower_id: user.id, status: 'accepted').select(:followed_id)
     where(
       "visibility = 'public' OR (visibility = 'followers' AND user_id IN (?))",
-      user.following.pluck(:id)
+      following_ids
     )
   }
   after_create :increment_user_posts_count
@@ -56,12 +57,12 @@ class Post < ApplicationRecord
 
   # Check if user can view this post
   def visible_to?(viewer)
-    return true if user == viewer
+    return true if user_id == viewer&.id
     return true if visibility == 'public'
     return false if visibility == 'private'
 
     # visibility == 'followers'
-    viewer && user.followers.include?(viewer)
+    viewer && Followship.where(follower_id: viewer.id, followed_id: user_id, status: 'accepted').exists?
   end
 
   def liked_by?(user)

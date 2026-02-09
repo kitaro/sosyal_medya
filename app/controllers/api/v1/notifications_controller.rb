@@ -4,7 +4,7 @@ module Api
       # GET /api/v1/notifications
       def index
         @notifications = current_user.notifications_received
-                                    .includes(:actor, :notifiable)
+                                    .includes(:notifiable, actor: :user_profile)
                                     .recent
                                     .page(params[:page])
                                     .per(20)
@@ -45,14 +45,6 @@ module Api
             username: notification.actor.username,
             avatar_url: notification.actor.profile.avatar_url
           }
-        }
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
         }
       end
     end

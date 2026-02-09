@@ -8,12 +8,14 @@ module Api
         # Posts from last 7 days, sorted by engagement
         @posts = Post.visible_to_public
                     .where('created_at > ?', 7.days.ago)
-                    .includes(:user, :primary_category, :post_images)
+                    .includes(:primary_category, :post_images, user: :user_profile)
                     .order('(likes_count * 2 + comments_count * 3 + reposts_count * 4) DESC')
-                    .limit(20)
+                    .page(params[:page])
+                    .per(20)
 
         render json: {
-          posts: @posts.map { |p| post_json(p) }
+          posts: @posts.map { |p| post_json(p) },
+          meta: pagination_meta(@posts)
         }
       end
 
@@ -24,10 +26,12 @@ module Api
         @users = User.joins(:user_stat)
                     .includes(:user_profile, :user_stat)
                     .order('user_stats.followers_count DESC')
-                    .limit(20)
+                    .page(params[:page])
+                    .per(20)
 
         render json: {
-          users: @users.map { |u| user_json(u) }
+          users: @users.map { |u| user_json(u) },
+          meta: pagination_meta(@users)
         }
       end
 
@@ -38,10 +42,12 @@ module Api
                              .where('posts.created_at > ?', 7.days.ago)
                              .group('categories.id')
                              .order('COUNT(posts.id) DESC')
-                             .limit(10)
+                             .page(params[:page])
+                             .per(10)
 
         render json: {
-          categories: @categories.map { |c| category_json(c) }
+          categories: @categories.map { |c| category_json(c) },
+          meta: pagination_meta(@categories)
         }
       end
 

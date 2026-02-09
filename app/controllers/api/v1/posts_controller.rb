@@ -9,29 +9,31 @@ module Api
         page = params[:page] || 1
 
         @posts = if current_user
-                   # Authenticated feed: own posts + following users' posts + public posts
+                   following_ids = Followship.where(follower_id: current_user.id, status: 'accepted').select(:followed_id)
+
                    Post.includes(:primary_category, :post_images, :post_media, user: :user_profile)
                        .where(
                          "visibility = 'public' OR
                           (visibility = 'followers' AND posts.user_id IN (?)) OR
                           posts.user_id = ?",
-                         current_user.following.pluck(:id),
+                         following_ids,
                          current_user.id
                        )
                        .recent
                        .page(page)
                        .per(per_page)
                  else
-                   # Public feed
                    Post.visible_to_public
-                       .includes(:user, :primary_category, :post_images, :post_media)
+                       .includes(:primary_category, :post_images, :post_media, user: :user_profile)
                        .recent
                        .page(page)
                        .per(per_page)
                  end
 
-        # Kullanıcının beğendiği postları önceden alıyoruz (N+1 önleme)
-        liked_post_ids = current_user&.likes&.pluck(:post_id) || []
+        # Batch preload: N+1 onleme
+        post_ids = @posts.map(&:id)
+        liked_post_ids = current_user ? Like.where(user_id: current_user.id, post_id: post_ids).pluck(:post_id).to_set : Set.new
+        following_user_ids = current_user ? Followship.where(follower_id: current_user.id, status: 'accepted').pluck(:followed_id).to_set : Set.new
 
         render json: {
           posts: @posts.map do |post|
@@ -45,23 +47,18 @@ module Api
                 id: post.user.id,
                 username: post.user.username,
                 avatar_url: post.user.user_profile&.avatar_url,
-                is_following: current_user&.following?(post.user) || false
+                is_following: following_user_ids.include?(post.user_id)
               },
               liked_by_current_user: liked_post_ids.include?(post.id)
             }
           end,
-          meta: {
-            current_page: @posts.current_page,
-            total_pages: @posts.total_pages,
-            total_count: @posts.total_count,
-            per_page: @posts.limit_value
-          }
+          meta: pagination_meta(@posts).merge(per_page: @posts.limit_value)
         }
       end
 
       # GET /api/v1/posts/:id
       def show
-        @post = Post.includes(:user, :primary_category, :categories, :post_images, :post_media).find(params[:id])
+        @post = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile).find(params[:id])
 
         unless @post.visible_to?(current_user)
           render json: { error: "Post not accessible" }, status: :forbidden
@@ -156,14 +153,6 @@ module Api
         end
 
         data
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
-        }
       end
     end
   end

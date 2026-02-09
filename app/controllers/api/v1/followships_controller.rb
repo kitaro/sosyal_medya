@@ -27,7 +27,7 @@ module Api
       # GET /api/v1/follow_requests
       def pending_requests
         @requests = current_user.pending_follow_requests
-                                .includes(:follower)
+                                .includes(follower: :user_profile)
                                 .order(created_at: :desc)
                                 .page(params[:page])
                                 .per(20)
@@ -70,14 +70,6 @@ module Api
             avatar_url: followship.follower.profile.avatar_url
           },
           created_at: followship.created_at
-        }
-      end
-
-      def pagination_meta(collection)
-        {
-          current_page: collection.current_page,
-          total_pages: collection.total_pages,
-          total_count: collection.total_count
         }
       end
     end
