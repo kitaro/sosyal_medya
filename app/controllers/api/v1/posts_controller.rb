@@ -49,7 +49,9 @@ module Api
                 avatar_url: post.user.user_profile&.avatar_url,
                 is_following: following_user_ids.include?(post.user_id)
               },
-              liked_by_current_user: liked_post_ids.include?(post.id)
+              liked_by_current_user: liked_post_ids.include?(post.id),
+              images: post.post_images.map { |img| { url: img.image_url } },
+              primary_category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, color: post.primary_category.color } : nil
             }
           end,
           meta: pagination_meta(@posts).merge(per_page: @posts.limit_value)
@@ -83,10 +85,10 @@ module Api
         @post = current_user.posts.build(post_params)
 
         if @post.save
-          # Handle images
+          # Handle images (max 4)
           if params[:images].present?
-            params[:images].each_with_index do |image, index|
-              @post.post_images.create!(image_url: image[:url], position: index)
+            Array(params[:images]).first(4).each_with_index do |image, index|
+              @post.post_images.create!(image_url: image[:url], position: image[:position] || index)
             end
           end
 
