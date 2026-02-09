@@ -73,6 +73,10 @@ class Post < ApplicationRecord
     bookmarks.exists?(user_id: user.id)
   end
 
+  def reposted_by?(user)
+    reposts.exists?(user_id: user.id)
+  end
+
   def all_media
     images = post_images.map { |img| { type: 'image', data: img, position: img.position } }
     media = post_media.map { |m| { type: m.media_type, data: m, position: m.position } }

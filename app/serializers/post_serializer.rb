@@ -4,7 +4,7 @@ module PostSerializer
   def serialize_post(post, include_visibility: false, include_reposts_count: false,
                      include_category: false, include_media: false, detailed_media: false,
                      include_all_categories: false, include_current_user_state: false,
-                     liked_post_ids: nil, bookmarked_post_ids: nil)
+                     liked_post_ids: nil, bookmarked_post_ids: nil, reposted_post_ids: nil)
     data = {
       id: post.id,
       content: post.content,
@@ -43,6 +43,14 @@ module PostSerializer
       data[:bookmarked_by_current_user] = post.bookmarked_by?(current_user)
     end
 
+    if reposted_post_ids
+      data[:reposted_by_current_user] = reposted_post_ids.key?(post.id)
+      data[:current_user_repost_id] = reposted_post_ids[post.id]
+    elsif include_current_user_state && current_user
+      data[:reposted_by_current_user] = post.reposted_by?(current_user)
+      data[:current_user_repost_id] = post.reposts.find_by(user_id: current_user.id)&.id
+    end
+
     if include_all_categories
       data[:categories] = post.categories.map { |c| { id: c.id, name: c.name } }
     end
@@ -50,12 +58,13 @@ module PostSerializer
     data
   end
 
-  # Batch preload: liked/bookmarked durumlarini 2 sorguya indir (2N -> 2)
+  # Batch preload: liked/bookmarked/reposted durumlarini 3 sorguya indir
   def preload_current_user_state(posts, user)
-    return [Set.new, Set.new] unless user
+    return [Set.new, Set.new, {}] unless user
     post_ids = posts.map(&:id)
     liked = Like.where(user_id: user.id, post_id: post_ids).pluck(:post_id).to_set
     bookmarked = Bookmark.where(user_id: user.id, post_id: post_ids).pluck(:post_id).to_set
-    [liked, bookmarked]
+    reposted = Repost.where(user_id: user.id, original_post_id: post_ids).pluck(:original_post_id, :id).to_h
+    [liked, bookmarked, reposted]
   end
 end

@@ -1,9 +1,9 @@
 module Api
   module V1
     class RepostsController < ApplicationController
-      # POST /api/v1/posts/:post_id/repost
+      # POST /api/v1/posts/:id/repost
       def create
-        @post = Post.find(params[:post_id])
+        @post = Post.find(params[:id])
         @repost = current_user.reposts.build(
           original_post: @post,
           comment: params[:comment]
@@ -20,7 +20,9 @@ module Api
 
           render json: {
             message: 'Post reposted',
-            repost: repost_json(@repost)
+            repost: repost_json(@repost),
+            repost_id: @repost.id,
+            reposts_count: @post.reload.reposts_count
           }, status: :created
         else
           render json: { errors: @repost.errors.full_messages }, status: :unprocessable_entity
@@ -30,9 +32,10 @@ module Api
       # DELETE /api/v1/reposts/:id
       def destroy
         @repost = current_user.reposts.find(params[:id])
+        post = @repost.original_post
         @repost.destroy
 
-        render json: { message: 'Repost deleted' }
+        render json: { message: 'Repost deleted', reposts_count: post.reload.reposts_count }
       end
 
       private

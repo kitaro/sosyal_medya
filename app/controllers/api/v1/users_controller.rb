@@ -105,8 +105,10 @@ module Api
                       .page(params[:page])
                       .per(20)
 
+        liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state(@posts, current_user)
+
         render json: {
-          posts: @posts.map { |p| serialize_post(p, include_visibility: true, include_reposts_count: true, include_category: true, include_media: true) },
+          posts: @posts.map { |p| serialize_post(p, include_visibility: true, include_reposts_count: true, include_category: true, include_media: true, liked_post_ids: liked_ids, bookmarked_post_ids: bookmarked_ids, reposted_post_ids: reposted_ids) },
           meta: pagination_meta(@posts)
         }
       end
