@@ -2,7 +2,7 @@ module Api
   module V1
     class UsersController < ApplicationController
       include GeoLocatable
-      skip_before_action :authenticate_user!, only: [ :create, :show ]
+      skip_before_action :authenticate_user!, only: [ :create, :show, :posts ]
       before_action :set_user, only: [ :show, :update, :posts ]
 
       # GET /api/v1/users/:id
@@ -88,8 +88,19 @@ module Api
 
       # GET /api/v1/users/:id/posts
       def posts
-        @posts = @user.posts
-                      .includes(:primary_category, :post_images, user: :user_profile)
+        scope = @user.posts
+
+        if current_user&.id == @user.id
+          # Kendi profilim: tüm postlarımı göreyim
+        elsif current_user && Followship.where(follower_id: current_user.id, followed_id: @user.id, status: 'accepted').exists?
+          # Takip ettiğim kullanıcı: public + followers
+          scope = scope.where(visibility: %w[public followers])
+        else
+          # Takipçisi değilim veya giriş yapmamış: sadece public
+          scope = scope.where(visibility: 'public')
+        end
+
+        @posts = scope.includes(:primary_category, :post_images, user: :user_profile)
                       .order(created_at: :desc)
                       .page(params[:page])
                       .per(20)
