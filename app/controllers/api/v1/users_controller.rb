@@ -1,6 +1,7 @@
 module Api
   module V1
     class UsersController < ApplicationController
+      include GeoLocatable
       skip_before_action :authenticate_user!, only: [ :create, :show ]
       before_action :set_user, only: [ :show, :update, :posts ]
 
@@ -44,7 +45,7 @@ module Api
 
       # PATCH /api/v1/users/:id
       def update
-        authorize_user!(@user)
+        authorize @user
 
         if @user.profile.update(profile_params)
           render json: { user: user_json(@user), profile: @user.profile }
@@ -107,12 +108,6 @@ module Api
         params.require(:profile).permit(:full_name, :bio, :avatar_url, :cover_photo_url, :website, :birth_date, :gender, :country, :city)
       end
 
-      def authorize_user!(user)
-        unless current_user == user
-          render json: { error: "Unauthorized" }, status: :unauthorized
-        end
-      end
-
       def user_json(user)
         {
           id: user.id,
@@ -125,10 +120,6 @@ module Api
         }
       end
 
-      def get_country_from_ip(ip)
-        # Implement with GeoIP gem or API
-        "TR"
-      end
     end
   end
 end

@@ -99,7 +99,7 @@ module Api
       # PATCH /api/v1/posts/:id
       def update
         @post = Post.find(params[:id])
-        authorize_post!(@post)
+        authorize @post
 
         if @post.update(post_params)
           render json: { post: post_json(@post) }
@@ -111,7 +111,7 @@ module Api
       # DELETE /api/v1/posts/:id
       def destroy
         @post = Post.find(params[:id])
-        authorize_post!(@post)
+        authorize @post
 
         @post.destroy
         render json: { message: "Post deleted successfully" }
@@ -121,12 +121,6 @@ module Api
 
       def post_params
         params.require(:post).permit(:content, :primary_category_id, :visibility)
-      end
-
-      def authorize_post!(post)
-        unless current_user == post.user
-          render json: { error: "Unauthorized" }, status: :unauthorized
-        end
       end
 
       def post_json(post, detailed: false)

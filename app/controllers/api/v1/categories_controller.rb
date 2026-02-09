@@ -64,12 +64,7 @@ module Api
       # PATCH /api/v1/categories/:id
       def update
         @category = Category.find(params[:id])
-
-        # Only owner can update user categories
-        if @category.user_category? && @category.user != current_user
-          render json: { error: 'Unauthorized' }, status: :unauthorized
-          return
-        end
+        authorize @category
 
         if @category.update(category_params)
           render json: {
@@ -84,18 +79,7 @@ module Api
       # DELETE /api/v1/categories/:id
       def destroy
         @category = Category.find(params[:id])
-
-        # Cannot delete system categories
-        if @category.system_category?
-          render json: { error: 'Cannot delete system categories' }, status: :forbidden
-          return
-        end
-
-        # Only owner can delete
-        if @category.user != current_user
-          render json: { error: 'Unauthorized' }, status: :unauthorized
-          return
-        end
+        authorize @category
 
         @category.destroy
         render json: { message: 'Category deleted successfully' }

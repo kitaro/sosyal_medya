@@ -42,11 +42,7 @@ module Api
       # DELETE /api/v1/comments/:id
       def destroy
         @comment = Comment.find(params[:id])
-        
-        unless current_user == @comment.user || current_user == @comment.post.user
-          render json: { error: 'Unauthorized' }, status: :unauthorized
-          return
-        end
+        authorize @comment
 
         @comment.destroy
         render json: { message: 'Comment deleted' }

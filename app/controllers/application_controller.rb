@@ -1,11 +1,13 @@
 class ApplicationController < ActionController::API
   include ActionController::Cookies
+  include Pundit::Authorization
 
   before_action :authenticate_user!
 
   rescue_from ActiveRecord::RecordNotFound, with: :not_found
   rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity
   rescue_from ActionController::ParameterMissing, with: :bad_request
+  rescue_from Pundit::NotAuthorizedError, with: :forbidden
 
   # Tüm controller’larda RecordNotFound hatalarını yakala
   rescue_from ActiveRecord::RecordNotFound do |exception|
@@ -44,5 +46,9 @@ class ApplicationController < ActionController::API
 
   def bad_request(exception)
     render json: { error: exception.message }, status: :bad_request
+  end
+
+  def forbidden(_exception = nil)
+    render json: { error: "You are not authorized to perform this action" }, status: :forbidden
   end
 end
