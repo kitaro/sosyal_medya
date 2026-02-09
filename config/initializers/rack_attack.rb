@@ -7,9 +7,11 @@ Rack::Attack.cache.store = ActiveSupport::Cache::RedisCacheStore.new(
 )
 
 # ------------------------------------------------
-# Genel API rate limit: 60 istek / dakika / IP
+# Genel API rate limit: 300 istek / dakika / IP
+# SPA uygulaması tek sayfada 4-6 paralel istek atar,
+# sayfa geçişleriyle dakikada kolayca 60'ı aşar.
 # ------------------------------------------------
-Rack::Attack.throttle("api/ip", limit: 60, period: 1.minute) do |req|
+Rack::Attack.throttle("api/ip", limit: 300, period: 1.minute) do |req|
   req.ip if req.path.start_with?("/api/")
 end
 
