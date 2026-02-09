@@ -89,13 +89,13 @@ module Api
       # GET /api/v1/users/:id/posts
       def posts
         @posts = @user.posts
-                      .includes(:primary_category, user: :user_profile)
+                      .includes(:primary_category, :post_images, user: :user_profile)
                       .order(created_at: :desc)
                       .page(params[:page])
                       .per(20)
 
         render json: {
-          posts: @posts.map { |p| serialize_post(p, include_reposts_count: true, include_category: true) },
+          posts: @posts.map { |p| serialize_post(p, include_reposts_count: true, include_category: true, include_media: true) },
           meta: pagination_meta(@posts)
         }
       end
