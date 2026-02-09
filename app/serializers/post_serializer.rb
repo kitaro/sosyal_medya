@@ -62,6 +62,11 @@ module PostSerializer
   def preload_current_user_state(posts, user)
     return [Set.new, Set.new, {}] unless user
     post_ids = posts.map(&:id)
+    preload_current_user_state_from_ids(post_ids, user)
+  end
+
+  def preload_current_user_state_from_ids(post_ids, user)
+    return [Set.new, Set.new, {}] unless user
     liked = Like.where(user_id: user.id, post_id: post_ids).pluck(:post_id).to_set
     bookmarked = Bookmark.where(user_id: user.id, post_id: post_ids).pluck(:post_id).to_set
     reposted = Repost.where(user_id: user.id, original_post_id: post_ids).pluck(:original_post_id, :id).to_h
