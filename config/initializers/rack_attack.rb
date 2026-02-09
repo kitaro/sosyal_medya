@@ -7,19 +7,68 @@ Rack::Attack.cache.store = ActiveSupport::Cache::RedisCacheStore.new(
 )
 
 # ------------------------------------------------
-# LIKE / UNLIKE rate limit
+# Genel API rate limit: 60 istek / dakika / IP
 # ------------------------------------------------
-Rack::Attack.throttle("likes/ip", limit: 10, period: 1.minute) do |req|
-  if req.path.match?(%r{/api/v1/posts/\d+/(like|unlike)}) && req.post?
-    req.ip
-  end
+Rack::Attack.throttle("api/ip", limit: 60, period: 1.minute) do |req|
+  req.ip if req.path.start_with?("/api/")
 end
 
 # ------------------------------------------------
-# FOLLOW / UNFOLLOW rate limit
+# Login brute-force koruması: 5 deneme / dakika / IP
 # ------------------------------------------------
-Rack::Attack.throttle("follow/ip", limit: 10, period: 1.minute) do |req|
-  if req.path.match?(%r{/api/v1/users/\d+/(follow|unfollow)}) && req.post?
-    req.ip
-  end
+Rack::Attack.throttle("login/ip", limit: 5, period: 1.minute) do |req|
+  req.ip if req.path == "/api/v1/login" && req.post?
+end
+
+# ------------------------------------------------
+# Kayit spam koruması: 3 kayit / saat / IP
+# ------------------------------------------------
+Rack::Attack.throttle("register/ip", limit: 3, period: 1.hour) do |req|
+  req.ip if req.path == "/api/v1/users" && req.post?
+end
+
+# ------------------------------------------------
+# Post olusturma: 10 post / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("posts/ip", limit: 10, period: 1.minute) do |req|
+  req.ip if req.path == "/api/v1/posts" && req.post?
+end
+
+# ------------------------------------------------
+# Yorum olusturma: 15 yorum / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("comments/ip", limit: 15, period: 1.minute) do |req|
+  req.ip if req.path.match?(%r{/api/v1/posts/\d+/comments}) && req.post?
+end
+
+# ------------------------------------------------
+# Like / Unlike: 30 / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("likes/ip", limit: 30, period: 1.minute) do |req|
+  req.ip if req.path.match?(%r{/api/v1/posts/\d+/like}) && (req.post? || req.delete?)
+end
+
+# ------------------------------------------------
+# Follow / Unfollow: 20 / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("follow/ip", limit: 20, period: 1.minute) do |req|
+  req.ip if req.path.match?(%r{/api/v1/users/\d+/follow}) && (req.post? || req.delete?)
+end
+
+# ------------------------------------------------
+# Arama: 20 / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("search/ip", limit: 20, period: 1.minute) do |req|
+  req.ip if req.path.start_with?("/api/v1/search") && req.get?
+end
+
+# ------------------------------------------------
+# Throttle response: 429 Too Many Requests
+# ------------------------------------------------
+Rack::Attack.throttled_responder = lambda do |_request|
+  [
+    429,
+    { "Content-Type" => "application/json" },
+    [{ error: "Cok fazla istek gonderdiniz, lutfen bekleyin" }.to_json]
+  ]
 end

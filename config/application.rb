@@ -34,17 +34,6 @@ module SosyalMedya
     config.middleware.use ActionDispatch::Session::CookieStore, 
                           key: '_sosyal_medya_session'
 
-    # CORS için (opsiyonel)
-    config.middleware.insert_before 0, Rack::Cors do
-      allow do
-        origins 'localhost:3001', 'localhost:3000'
-        resource '*',
-          headers: :any,
-          methods: [:get, :post, :put, :patch, :delete, :options, :head],
-          credentials: true
-      end
-    end
-
     config.middleware.use Rack::Attack
   end
 end
