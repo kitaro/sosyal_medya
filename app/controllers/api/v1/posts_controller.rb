@@ -57,10 +57,10 @@ module Api
           repost_user_ids = [current_user.id] + following_user_ids.to_a
           Repost.where(user_id: repost_user_ids, original_post_id: post_ids)
                 .joins(:user)
-                .select('reposts.original_post_id, users.username, reposts.created_at')
+                .select('reposts.original_post_id, reposts.comment, reposts.user_id, users.username, reposts.created_at')
                 .order(created_at: :desc)
                 .each do |r|
-                  repost_by_map[r.original_post_id] ||= r.username
+                  repost_by_map[r.original_post_id] ||= { user_id: r.user_id, username: r.username, comment: r.comment, created_at: r.created_at }
                 end
         end
 
@@ -86,7 +86,12 @@ module Api
               images: post.post_images.map { |img| { url: img.image_url } },
               primary_category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, color: post.primary_category.color } : nil
             }
-            data[:reposted_by] = repost_by_map[post.id] if repost_by_map[post.id]
+            if (repost_info = repost_by_map[post.id])
+              data[:reposted_by] = repost_info[:username]
+              data[:reposted_by_id] = repost_info[:user_id]
+              data[:reposted_at] = repost_info[:created_at]
+              data[:repost_comment] = repost_info[:comment] if repost_info[:comment].present?
+            end
             data
           end,
           meta: pagination_meta(@posts).merge(per_page: @posts.limit_value)
