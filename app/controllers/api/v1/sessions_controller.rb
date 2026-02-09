@@ -1,6 +1,7 @@
 module Api
   module V1
     class SessionsController < ApplicationController
+      include GeoLocatable
       skip_before_action :authenticate_user!, only: [:create]
 
       # POST /api/v1/login
@@ -107,13 +108,6 @@ module Api
         'Unknown'
       end
 
-      def get_country_from_ip(ip)
-        'TR' # Implement with GeoIP
-      end
-
-      def get_city_from_ip(ip)
-        'Istanbul' # Implement with GeoIP
-      end
     end
   end
 end

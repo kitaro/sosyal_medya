@@ -37,6 +37,11 @@ class Post < ApplicationRecord
         END) DESC"
     ))
   }
+  # discover feed: son 7 günlük postlar
+  scope :discover_window, -> { where('posts.created_at > ?', 7.days.ago) }
+  # hafif rastgelelik katmak için
+  scope :soft_random, -> { order(Arel.sql('RANDOM()')) }
+
   scope :visible_to_user, ->(user) {
     where(
       "visibility = 'public' OR (visibility = 'followers' AND user_id IN (?))",

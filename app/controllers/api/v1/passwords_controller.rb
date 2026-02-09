@@ -1,6 +1,7 @@
 module Api
   module V1
     class PasswordsController < ApplicationController
+      include GeoLocatable
       skip_before_action :authenticate_user!
 
       # POST /api/v1/forgot_password
@@ -16,18 +17,19 @@ module Api
         # Invalidate old password reset tokens
         @user.user_tokens.where(token_type: 'password_reset', used_at: nil).update_all(used_at: Time.current)
 
-        # Create new token
+        # Create new token - plain text kullanıcıya gönderilecek, hash DB'de saklanacak
+        raw_token = UserToken.generate_token
         token = UserToken.create!(
           user: @user,
-          token: UserToken.generate_token,
+          token: UserToken.hash_token(raw_token),
           token_type: 'password_reset',
           expires_at: 1.hour.from_now,
           created_ip_address: request.remote_ip,
           created_country: get_country_from_ip(request.remote_ip)
         )
 
-        # Send password reset email
-        # UserMailer.password_reset(@user, token.token).deliver_later
+        # Send password reset email with raw_token
+        # UserMailer.password_reset(@user, raw_token).deliver_later
 
         render json: { message: 'If the email exists, you will receive password reset instructions.' }
       end
@@ -82,10 +84,6 @@ module Api
       end
 
       private
-
-      def get_country_from_ip(ip)
-        'TR'
-      end
     end
   end
 end
