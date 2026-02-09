@@ -106,7 +106,7 @@ module Api
                       .per(20)
 
         render json: {
-          posts: @posts.map { |p| serialize_post(p, include_reposts_count: true, include_category: true, include_media: true) },
+          posts: @posts.map { |p| serialize_post(p, include_visibility: true, include_reposts_count: true, include_category: true, include_media: true) },
           meta: pagination_meta(@posts)
         }
       end

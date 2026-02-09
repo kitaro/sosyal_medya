@@ -49,6 +49,7 @@ module Api
                 avatar_url: post.user.user_profile&.avatar_url,
                 is_following: following_user_ids.include?(post.user_id)
               },
+              visibility: post.visibility,
               liked_by_current_user: liked_post_ids.include?(post.id),
               images: post.post_images.map { |img| { url: img.image_url } },
               primary_category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, color: post.primary_category.color } : nil
