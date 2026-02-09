@@ -5,97 +5,130 @@ module Api
 
       # GET /api/v1/posts (Feed)
       def index
-        per_page = params[:per_page] || 20
-        page = params[:page] || 1
+        per_page = (params[:per_page] || 20).to_i
+        page = (params[:page] || 1).to_i
 
-        @posts = if current_user
-                   following_ids = Followship.where(follower_id: current_user.id, status: 'accepted').select(:followed_id)
-                   following_ids_array = Followship.where(follower_id: current_user.id, status: 'accepted').pluck(:followed_id)
+        if current_user
+          following_ids_array = Followship.where(follower_id: current_user.id, status: 'accepted').pluck(:followed_id)
+          repost_user_ids = [current_user.id] + following_ids_array
 
-                   # Benim ve takip ettiklerimin repost ettiği post ID'leri
-                   repost_user_ids = [current_user.id] + following_ids_array
-                   reposted_post_ids = Repost.where(user_id: repost_user_ids).select(:original_post_id)
-                   repost_user_ids_sql = repost_user_ids.map(&:to_i).join(',')
+          following_ids_sql = following_ids_array.empty? ? '0' : following_ids_array.map(&:to_i).join(',')
+          repost_user_ids_sql = repost_user_ids.map(&:to_i).join(',')
 
-                   # feed_time: repost varsa repost zamanı, yoksa post zamanı
-                   Post.includes(:primary_category, :post_images, :post_media, user: :user_profile)
-                       .select("posts.*, GREATEST(posts.created_at, COALESCE(
-                         (SELECT MAX(reposts.created_at) FROM reposts
-                          WHERE reposts.original_post_id = posts.id
-                          AND reposts.user_id IN (#{repost_user_ids_sql})),
-                         posts.created_at
-                       )) AS feed_time")
-                       .where(
-                         "visibility = 'public' OR
-                          (visibility = 'followers' AND posts.user_id IN (?)) OR
-                          posts.user_id = ? OR
-                          posts.id IN (?)",
-                         following_ids,
-                         current_user.id,
-                         reposted_post_ids
-                       )
-                       .order("feed_time DESC")
-                       .page(page)
-                       .per(per_page)
-                 else
-                   Post.visible_to_public
+          # Normal postlar: benim + takip ettiklerimin + public
+          regular_sql = <<~SQL
+            SELECT posts.id AS post_id, posts.created_at AS feed_time,
+                   NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
+                   NULL::text AS repost_comment
+            FROM posts
+            WHERE (posts.user_id = #{current_user.id.to_i}
+                   OR posts.visibility = 'public'
+                   OR (posts.visibility = 'followers' AND posts.user_id IN (#{following_ids_sql})))
+          SQL
+
+          # Her repost ayrı bir feed girdisi olarak gösterilir
+          repost_sql = <<~SQL
+            SELECT reposts.original_post_id AS post_id, reposts.created_at AS feed_time,
+                   reposts.user_id AS repost_user_id, users.username AS repost_username,
+                   reposts.comment AS repost_comment
+            FROM reposts
+            INNER JOIN users ON users.id = reposts.user_id
+            INNER JOIN posts ON posts.id = reposts.original_post_id
+            WHERE reposts.user_id IN (#{repost_user_ids_sql})
+          SQL
+
+          count_sql = "SELECT COUNT(*) FROM ((#{regular_sql}) UNION ALL (#{repost_sql})) AS feed"
+          total_count = ActiveRecord::Base.connection.select_value(count_sql).to_i
+          total_pages = [ 1, (total_count.to_f / per_page).ceil ].max
+
+          offset = (page - 1) * per_page
+          feed_sql = "(#{regular_sql}) UNION ALL (#{repost_sql}) ORDER BY feed_time DESC LIMIT #{per_page} OFFSET #{offset}"
+          feed_rows = ActiveRecord::Base.connection.select_all(feed_sql).to_a
+
+          # Post'ları yükle
+          post_ids = feed_rows.map { |r| r['post_id'] }.uniq
+          posts_map = Post.includes(:primary_category, :post_images, :post_media, user: :user_profile)
+                          .where(id: post_ids)
+                          .index_by(&:id)
+
+          # Current user state
+          liked_post_ids = Like.where(user_id: current_user.id, post_id: post_ids).pluck(:post_id).to_set
+          reposted_map = Repost.where(user_id: current_user.id, original_post_id: post_ids).pluck(:original_post_id, :id).to_h
+          following_user_ids_set = following_ids_array.to_set
+
+          render json: {
+            posts: feed_rows.filter_map do |row|
+              post = posts_map[row['post_id']]
+              next unless post
+
+              data = {
+                id: post.id,
+                content: post.content,
+                likes_count: post.likes_count,
+                comments_count: post.comments_count,
+                reposts_count: post.reposts_count,
+                created_at: post.created_at,
+                user: {
+                  id: post.user.id,
+                  username: post.user.username,
+                  avatar_url: post.user.user_profile&.avatar_url,
+                  is_following: following_user_ids_set.include?(post.user_id)
+                },
+                visibility: post.visibility,
+                liked_by_current_user: liked_post_ids.include?(post.id),
+                reposted_by_current_user: reposted_map.key?(post.id),
+                current_user_repost_id: reposted_map[post.id],
+                images: post.post_images.map { |img| { url: img.image_url } },
+                primary_category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, color: post.primary_category.color } : nil,
+                feed_item_key: row['repost_user_id'].present? ? "repost-#{row['repost_user_id']}-#{post.id}" : "post-#{post.id}"
+              }
+
+              if row['repost_user_id'].present?
+                data[:reposted_by] = row['repost_username']
+                data[:reposted_by_id] = row['repost_user_id'].to_i
+                data[:reposted_at] = row['feed_time']
+                data[:repost_comment] = row['repost_comment'] if row['repost_comment'].present?
+              end
+
+              data
+            end,
+            meta: {
+              current_page: page,
+              total_pages: total_pages,
+              total_count: total_count,
+              per_page: per_page
+            }
+          }
+        else
+          @posts = Post.visible_to_public
                        .includes(:primary_category, :post_images, :post_media, user: :user_profile)
                        .recent
                        .page(page)
                        .per(per_page)
-                 end
 
-        # Batch preload: N+1 onleme
-        post_ids = @posts.map(&:id)
-        liked_post_ids = current_user ? Like.where(user_id: current_user.id, post_id: post_ids).pluck(:post_id).to_set : Set.new
-        following_user_ids = current_user ? Followship.where(follower_id: current_user.id, status: 'accepted').pluck(:followed_id).to_set : Set.new
-        reposted_map = current_user ? Repost.where(user_id: current_user.id, original_post_id: post_ids).pluck(:original_post_id, :id).to_h : {}
-
-        # Repost bilgisi: hangi post kim tarafından repost edildi
-        repost_by_map = {}
-        if current_user
-          repost_user_ids = [current_user.id] + following_user_ids.to_a
-          Repost.where(user_id: repost_user_ids, original_post_id: post_ids)
-                .joins(:user)
-                .select('reposts.original_post_id, reposts.comment, reposts.user_id, users.username, reposts.created_at')
-                .order(created_at: :desc)
-                .each do |r|
-                  repost_by_map[r.original_post_id] ||= { user_id: r.user_id, username: r.username, comment: r.comment, created_at: r.created_at }
-                end
+          render json: {
+            posts: @posts.map do |post|
+              {
+                id: post.id,
+                content: post.content,
+                likes_count: post.likes_count,
+                comments_count: post.comments_count,
+                reposts_count: post.reposts_count,
+                created_at: post.created_at,
+                user: {
+                  id: post.user.id,
+                  username: post.user.username,
+                  avatar_url: post.user.user_profile&.avatar_url
+                },
+                visibility: post.visibility,
+                images: post.post_images.map { |img| { url: img.image_url } },
+                primary_category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, color: post.primary_category.color } : nil,
+                feed_item_key: "post-#{post.id}"
+              }
+            end,
+            meta: pagination_meta(@posts).merge(per_page: @posts.limit_value)
+          }
         end
-
-        render json: {
-          posts: @posts.map do |post|
-            data = {
-              id: post.id,
-              content: post.content,
-              likes_count: post.likes_count,
-              comments_count: post.comments_count,
-              reposts_count: post.reposts_count,
-              created_at: post.created_at,
-              user: {
-                id: post.user.id,
-                username: post.user.username,
-                avatar_url: post.user.user_profile&.avatar_url,
-                is_following: following_user_ids.include?(post.user_id)
-              },
-              visibility: post.visibility,
-              liked_by_current_user: liked_post_ids.include?(post.id),
-              reposted_by_current_user: reposted_map.key?(post.id),
-              current_user_repost_id: reposted_map[post.id],
-              images: post.post_images.map { |img| { url: img.image_url } },
-              primary_category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, color: post.primary_category.color } : nil
-            }
-            if (repost_info = repost_by_map[post.id])
-              data[:reposted_by] = repost_info[:username]
-              data[:reposted_by_id] = repost_info[:user_id]
-              data[:reposted_at] = repost_info[:created_at]
-              data[:repost_comment] = repost_info[:comment] if repost_info[:comment].present?
-            end
-            data
-          end,
-          meta: pagination_meta(@posts).merge(per_page: @posts.limit_value)
-        }
       end
 
       # GET /api/v1/posts/:id
