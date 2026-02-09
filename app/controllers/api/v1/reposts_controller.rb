@@ -10,18 +10,13 @@ module Api
         )
 
         if @repost.save
-          # Create notification
-          unless @post.user == current_user
-            Notification.create!(
-              recipient: @post.user,
-              actor: current_user,
-              notifiable: @repost,
-              notification_type: 'repost',
-              content: @repost.comment.present? ? 
-                       "#{current_user.username} reposted your post with a comment" :
-                       "#{current_user.username} reposted your post"
-            )
-          end
+          type = @repost.comment.present? ? 'repost_comment' : 'repost'
+          NotificationService.notify(
+            recipient: @post.user,
+            actor: current_user,
+            notifiable: @repost,
+            type: type
+          )
 
           render json: {
             message: 'Post reposted',

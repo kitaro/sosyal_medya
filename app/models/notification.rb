@@ -3,7 +3,7 @@ class Notification < ApplicationRecord
   belongs_to :actor, class_name: 'User'
   belongs_to :notifiable, polymorphic: true
 
-  validates :notification_type, inclusion: { in: %w[like comment follow follow_request follow_accepted repost mention] }
+  validates :notification_type, inclusion: { in: %w[like comment follow follow_request follow_accepted repost repost_comment mention] }
 
   scope :unread, -> { where(read_at: nil) }
   scope :read, -> { where.not(read_at: nil) }

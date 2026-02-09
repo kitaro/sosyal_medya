@@ -4,55 +4,33 @@ module Api
       # POST /api/v1/users/:user_id/follow
       def create
         @user = User.find(params[:user_id])
+        result = FollowService.follow(follower: current_user, followed: @user)
 
-        if current_user == @user
-          render json: { error: 'Cannot follow yourself' }, status: :unprocessable_entity
-          return
-        end
-
-        @followship = current_user.followships_as_follower.build(
-          followed: @user,
-          status: @user.private_account? ? 'pending' : 'accepted'
-        )
-
-        if @followship.save
-          # Create notification
-          notification_type = @followship.pending? ? 'follow_request' : 'follow'
-          Notification.create!(
-            recipient: @user,
-            actor: current_user,
-            notifiable: @followship,
-            notification_type: notification_type,
-            content: @followship.pending? ? 
-                     "#{current_user.username} wants to follow you" : 
-                     "#{current_user.username} started following you"
-          )
-
+        if result.success?
           render json: {
-            message: @followship.pending? ? 'Follow request sent' : 'Following user',
-            status: @followship.status
+            message: result.followship.pending? ? 'Follow request sent' : 'Following user',
+            status: result.followship.status
           }, status: :created
         else
-          render json: { errors: @followship.errors.full_messages }, status: :unprocessable_entity
+          render json: { error: result.error }, status: :unprocessable_entity
         end
       end
 
       # DELETE /api/v1/users/:user_id/follow
       def destroy
         @user = User.find(params[:user_id])
-        @followship = current_user.followships_as_follower.find_by!(followed: @user)
+        FollowService.unfollow(follower: current_user, followed: @user)
 
-        @followship.destroy
         render json: { message: 'Unfollowed user' }
       end
 
       # GET /api/v1/follow_requests
       def pending_requests
         @requests = current_user.pending_follow_requests
-                               .includes(:follower)
-                               .order(created_at: :desc)
-                               .page(params[:page])
-                               .per(20)
+                                .includes(:follower)
+                                .order(created_at: :desc)
+                                .page(params[:page])
+                                .per(20)
 
         render json: {
           requests: @requests.map { |req| follow_request_json(req) },
@@ -63,28 +41,20 @@ module Api
       # POST /api/v1/follow_requests/:id/accept
       def accept
         @followship = current_user.followships_as_followed.find(params[:id])
+        result = FollowService.accept(followship: @followship, current_user: current_user)
 
-        if @followship.accept!
-          # Create notification
-          Notification.create!(
-            recipient: @followship.follower,
-            actor: current_user,
-            notifiable: @followship,
-            notification_type: 'follow_accepted',
-            content: "#{current_user.username} accepted your follow request"
-          )
-
+        if result.success?
           render json: { message: 'Follow request accepted' }
         else
-          render json: { errors: @followship.errors.full_messages }, status: :unprocessable_entity
+          render json: { error: result.error }, status: :unprocessable_entity
         end
       end
 
       # POST /api/v1/follow_requests/:id/reject
       def reject
         @followship = current_user.followships_as_followed.find(params[:id])
+        FollowService.reject(followship: @followship)
 
-        @followship.reject!
         render json: { message: 'Follow request rejected' }
       end
 

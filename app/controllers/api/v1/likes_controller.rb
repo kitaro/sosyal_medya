@@ -7,15 +7,12 @@ module Api
         @like = current_user.likes.build(post: @post)
 
         if @like.save
-          unless @post.user == current_user
-            Notification.create!(
-              recipient: @post.user,
-              actor: current_user,
-              notifiable: @like,
-              notification_type: 'like',
-              content: "#{current_user.username} liked your post"
-            )
-          end
+          NotificationService.notify(
+            recipient: @post.user,
+            actor: current_user,
+            notifiable: @like,
+            type: 'like'
+          )
 
           render json: { message: 'Post liked', likes_count: @post.likes_count }, status: :created
         else

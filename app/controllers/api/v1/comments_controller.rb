@@ -22,16 +22,12 @@ module Api
         @comment = current_user.comments.build(comment_params.merge(post: @post))
 
         if @comment.save
-          # Create notification
-          unless @post.user == current_user
-            Notification.create!(
-              recipient: @post.user,
-              actor: current_user,
-              notifiable: @comment,
-              notification_type: 'comment',
-              content: "#{current_user.username} commented on your post"
-            )
-          end
+          NotificationService.notify(
+            recipient: @post.user,
+            actor: current_user,
+            notifiable: @comment,
+            type: 'comment'
+          )
 
           render json: { comment: comment_json(@comment) }, status: :created
         else
