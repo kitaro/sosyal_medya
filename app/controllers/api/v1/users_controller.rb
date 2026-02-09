@@ -93,7 +93,11 @@ module Api
         user_id = @user.id.to_i
 
         visibility_condition = if current_user&.id == @user.id
-                                 "1=1"
+                                 if %w[followers private].include?(params[:visibility])
+                                   "posts.visibility = '#{params[:visibility]}'"
+                                 else
+                                   "1=1"
+                                 end
                                elsif current_user && Followship.where(follower_id: current_user.id, followed_id: @user.id, status: 'accepted').exists?
                                  "posts.visibility IN ('public', 'followers')"
                                else
