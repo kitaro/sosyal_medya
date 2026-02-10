@@ -137,20 +137,30 @@ module Api
         @post = Post.find(params[:id])
         authorize @post
 
-        if @post.update(post_params)
-          render json: {
-            post: serialize_post(@post,
-              include_visibility: true,
-              include_reposts_count: true,
-              include_category: true,
-              include_media: true,
-              detailed_media: true,
-              include_current_user_state: true
-            )
-          }
-        else
-          render json: { errors: @post.errors.full_messages }, status: :unprocessable_entity
+        ActiveRecord::Base.transaction do
+          @post.update!(post_params)
+
+          if params.key?(:images)
+            @post.post_images.destroy_all
+            Array(params[:images]).first(4).each_with_index do |image, index|
+              @post.post_images.create!(image_url: image[:url], position: image[:position] || index)
+            end
+          end
         end
+
+        @post.reload
+        render json: {
+          post: serialize_post(@post,
+            include_visibility: true,
+            include_reposts_count: true,
+            include_category: true,
+            include_media: true,
+            detailed_media: true,
+            include_current_user_state: true
+          )
+        }
+      rescue ActiveRecord::RecordInvalid => e
+        render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
       end
 
       # DELETE /api/v1/posts/:id
