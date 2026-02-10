@@ -7,10 +7,15 @@ module Api
 
       # GET /api/v1/users/:id
       def show
+        stats = @user.stat.as_json
+        if current_user&.id == @user.id
+          stats['bookmarks_received_count'] = Bookmark.where(post_id: @user.posts.select(:id)).count
+        end
+
         render json: {
           user: serialize_user_full(@user),
           profile: @user.profile,
-          stats: @user.stat,
+          stats: stats,
           is_following: current_user&.following?(@user),
           follow_requested: current_user&.follow_requested?(@user)
         }
@@ -122,7 +127,24 @@ module Api
           WHERE reposts.user_id = #{user_id}
         SQL
 
+        received_bookmarks_sql = <<~SQL
+          SELECT posts.id AS post_id, posts.created_at AS feed_time,
+                 NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
+                 NULL::text AS repost_comment,
+                 COUNT(bookmarks.id) AS bookmarks_received_count
+          FROM posts
+          INNER JOIN bookmarks ON bookmarks.post_id = posts.id
+          WHERE posts.user_id = #{user_id}
+          GROUP BY posts.id, posts.created_at
+        SQL
+
         source_sql = case params[:type]
+                     when 'received_bookmarks'
+                       unless current_user&.id == @user.id
+                         render json: { posts: [], meta: raw_pagination_meta(1, per_page, 0) }
+                         return
+                       end
+                       received_bookmarks_sql
                      when 'reposts' then repost_sql
                      when 'posts'   then regular_sql
                      else "(#{regular_sql}) UNION ALL (#{repost_sql})"
@@ -131,7 +153,8 @@ module Api
         total_count = ActiveRecord::Base.connection.select_value("SELECT COUNT(*) FROM (#{source_sql}) AS profile_feed").to_i
 
         offset = (page - 1) * per_page
-        feed_rows = ActiveRecord::Base.connection.select_all("#{source_sql} ORDER BY feed_time DESC LIMIT #{per_page} OFFSET #{offset}").to_a
+        order_clause = params[:type] == 'received_bookmarks' ? 'bookmarks_received_count DESC' : 'feed_time DESC'
+        feed_rows = ActiveRecord::Base.connection.select_all("#{source_sql} ORDER BY #{order_clause} LIMIT #{per_page} OFFSET #{offset}").to_a
 
         post_ids, posts_map = load_posts_from_feed_rows(feed_rows)
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
@@ -141,8 +164,10 @@ module Api
           posts: feed_rows.filter_map do |row|
             post = posts_map[row['post_id']]
             next unless post
-            serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
+            entry = serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
                               reposted_ids: reposted_ids, preview_comments_map: comments_map)
+            entry[:bookmarks_received_count] = row['bookmarks_received_count'].to_i if row['bookmarks_received_count']
+            entry
           end,
           meta: raw_pagination_meta(page, per_page, total_count)
         }
