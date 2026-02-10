@@ -4,7 +4,8 @@ module PostSerializer
   def serialize_post(post, include_visibility: false, include_reposts_count: false,
                      include_category: false, include_media: false, detailed_media: false,
                      include_all_categories: false, include_current_user_state: false,
-                     liked_post_ids: nil, bookmarked_post_ids: nil, reposted_post_ids: nil)
+                     liked_post_ids: nil, bookmarked_post_ids: nil, reposted_post_ids: nil,
+                     preview_comments_map: nil)
     data = {
       id: post.id,
       content: post.content,
@@ -55,6 +56,11 @@ module PostSerializer
       data[:categories] = post.categories.map { |c| { id: c.id, name: c.name } }
     end
 
+    if preview_comments_map
+      comments = preview_comments_map[post.id] || []
+      data[:preview_comments] = comments.map { |c| serialize_comment_mini(c) }
+    end
+
     data
   end
 
@@ -62,7 +68,7 @@ module PostSerializer
   # post: Post AR nesnesi, row: feed_rows hash'i
   # liked_ids/bookmarked_ids/reposted_ids: preload edilmiş Set/Hash
   # following_ids: opsiyonel, feed'de is_following göstermek için
-  def serialize_feed_row(post, row, liked_ids:, bookmarked_ids:, reposted_ids:, following_ids: nil)
+  def serialize_feed_row(post, row, liked_ids:, bookmarked_ids:, reposted_ids:, following_ids: nil, preview_comments_map: nil)
     user_data = {
       id: post.user.id,
       username: post.user.username,
@@ -95,6 +101,11 @@ module PostSerializer
       data[:repost_comment] = row['repost_comment'] if row['repost_comment'].present?
     end
 
+    if preview_comments_map
+      comments = preview_comments_map[post.id] || []
+      data[:preview_comments] = comments.map { |c| serialize_comment_mini(c) }
+    end
+
     data
   end
 
@@ -120,5 +131,26 @@ module PostSerializer
     bookmarked = Bookmark.where(user_id: user.id, post_id: post_ids).pluck(:post_id).to_set
     reposted = Repost.where(user_id: user.id, original_post_id: post_ids).pluck(:original_post_id, :id).to_h
     [liked, bookmarked, reposted]
+  end
+
+  def preload_preview_comments(post_ids)
+    return {} if post_ids.blank?
+    Comment.where(post_id: post_ids)
+           .includes(:user)
+           .order(created_at: :desc)
+           .group_by(&:post_id)
+           .transform_values { |comments| comments.first(2).reverse }
+  end
+
+  def serialize_comment_mini(comment)
+    {
+      id: comment.id,
+      content: comment.content,
+      created_at: comment.created_at,
+      user: {
+        id: comment.user.id,
+        username: comment.user.username
+      }
+    }
   end
 end

@@ -135,12 +135,14 @@ module Api
 
         post_ids, posts_map = load_posts_from_feed_rows(feed_rows)
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
+        comments_map = preload_preview_comments(post_ids)
 
         render json: {
           posts: feed_rows.filter_map do |row|
             post = posts_map[row['post_id']]
             next unless post
-            serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids, reposted_ids: reposted_ids)
+            serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
+                              reposted_ids: reposted_ids, preview_comments_map: comments_map)
           end,
           meta: raw_pagination_meta(page, per_page, total_count)
         }

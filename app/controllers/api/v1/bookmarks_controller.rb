@@ -15,6 +15,7 @@ module Api
 
         posts = @bookmarks.map(&:post)
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state(posts, current_user)
+        comments_map = preload_preview_comments(posts.map(&:id))
 
         render json: {
           posts: posts.map { |post|
@@ -25,7 +26,8 @@ module Api
               include_media: true,
               liked_post_ids: liked_ids,
               bookmarked_post_ids: bookmarked_ids,
-              reposted_post_ids: reposted_ids
+              reposted_post_ids: reposted_ids,
+              preview_comments_map: comments_map
             )
           },
           meta: pagination_meta(@bookmarks)
