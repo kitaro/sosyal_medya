@@ -55,9 +55,7 @@ module Api
           post: {
             id: bookmark.post.id,
             content: bookmark.post.content,
-            user: {
-              username: bookmark.post.user.username
-            }
+            user: serialize_user_mini(bookmark.post.user)
           }
         }
       end

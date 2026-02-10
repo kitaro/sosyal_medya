@@ -13,7 +13,7 @@ module Api
         end
 
         @users = User.where('username ILIKE ? OR email ILIKE ?', "%#{query}%", "%#{query}%")
-                    .includes(:user_profile)
+                    .includes(:user_profile, :user_stat)
                     .limit(5)
 
         @posts = Post.visible_to_public
@@ -83,18 +83,18 @@ module Api
       # SearchController uses "category:" key (not "primary_category:")
       # so post_json stays local to preserve frontend API contract
       def post_json(post)
-        {
+        data = {
           id: post.id,
           content: post.content,
           likes_count: post.likes_count,
           comments_count: post.comments_count,
           created_at: post.created_at,
-          user: serialize_user_mini(post.user),
-          category: {
-            name: post.primary_category.name,
-            color: post.primary_category.color
-          }
+          user: serialize_user_mini(post.user)
         }
+        if post.primary_category
+          data[:category] = { name: post.primary_category.name, color: post.primary_category.color }
+        end
+        data
       end
     end
   end

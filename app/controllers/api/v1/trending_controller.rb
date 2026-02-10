@@ -9,14 +9,14 @@ module Api
         @posts = Post.visible_to_public
                     .where('created_at > ?', 7.days.ago)
                     .includes(:primary_category, :post_images, user: :user_profile)
-                    .order('(likes_count * 2 + comments_count * 3 + reposts_count * 4) DESC')
+                    .order('(likes_count * 1 + comments_count * 2 + reposts_count * 3) DESC')
                     .page(params[:page])
                     .per(20)
 
         render json: {
           posts: @posts.map { |p|
             serialize_post(p, include_reposts_count: true).merge(
-              engagement_score: p.likes_count * 2 + p.comments_count * 3 + p.reposts_count * 4
+              engagement_score: p.likes_count * 1 + p.comments_count * 2 + p.reposts_count * 3
             )
           },
           meta: pagination_meta(@posts)
