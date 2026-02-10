@@ -49,7 +49,7 @@ class User < ApplicationRecord
   end
 
   def stat
-    user_stat || build_user_stat
+    user_stat || create_user_stat!
   end
 
   def following?(other_user)

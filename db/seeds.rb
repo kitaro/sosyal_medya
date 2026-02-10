@@ -400,6 +400,11 @@ end
 
 puts "✅ Created #{login_logs_count} login logs"
 
+# 13. Recalculate all user stats
+puts "\n📊 Recalculating user stats..."
+UserStat.recalculate_all!
+puts "✅ User stats recalculated!"
+
 # Print Summary
 puts "\n" + "="*50
 puts "🎉 SEED DATA CREATED SUCCESSFULLY!"
