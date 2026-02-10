@@ -22,7 +22,7 @@ module UserSerializer
     }
   end
 
-  # Full profile: {id, username, email, full_name, bio, avatar_url, created_at}
+  # Full profile: {id, username, email, full_name, bio, motto, avatar_url, created_at}
   def serialize_user_full(user)
     {
       id: user.id,
@@ -30,6 +30,7 @@ module UserSerializer
       email: user.email,
       full_name: user.profile.full_name,
       bio: user.profile.bio,
+      motto: user.profile.motto,
       avatar_url: user.profile.avatar_url,
       created_at: user.created_at
     }

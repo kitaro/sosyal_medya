@@ -184,7 +184,7 @@ module Api
       end
 
       def profile_params
-        params.require(:profile).permit(:full_name, :bio, :avatar_url, :cover_photo_url, :website, :birth_date, :gender, :country, :city)
+        params.require(:profile).permit(:full_name, :bio, :motto, :avatar_url, :cover_photo_url, :website, :birth_date, :gender, :country, :city)
       end
     end
   end
