@@ -143,14 +143,17 @@ module PostSerializer
   end
 
   def serialize_comment_mini(comment)
-    {
+    data = {
       id: comment.id,
       content: comment.content,
       created_at: comment.created_at,
+      is_edited: comment.updated_at > comment.created_at + 1.second,
       user: {
         id: comment.user.id,
         username: comment.user.username
       }
     }
+    data[:is_owner] = (current_user&.id == comment.user_id) if current_user
+    data
   end
 end

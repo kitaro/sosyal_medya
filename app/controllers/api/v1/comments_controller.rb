@@ -35,6 +35,18 @@ module Api
         end
       end
 
+      # PATCH /api/v1/comments/:id
+      def update
+        @comment = Comment.find(params[:id])
+        authorize @comment
+
+        if @comment.update(comment_params)
+          render json: { comment: comment_json(@comment) }
+        else
+          render json: { errors: @comment.errors.full_messages }, status: :unprocessable_entity
+        end
+      end
+
       # DELETE /api/v1/comments/:id
       def destroy
         @comment = Comment.find(params[:id])
@@ -51,12 +63,15 @@ module Api
       end
 
       def comment_json(comment)
-        {
+        data = {
           id: comment.id,
           content: comment.content,
           created_at: comment.created_at,
           user: serialize_user_mini(comment.user)
         }
+        data[:is_owner] = (current_user&.id == comment.user_id) if current_user
+        data[:is_edited] = comment.updated_at > comment.created_at + 1.second
+        data
       end
     end
   end

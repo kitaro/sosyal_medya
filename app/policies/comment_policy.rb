@@ -3,6 +3,10 @@ class CommentPolicy < ApplicationPolicy
     user.present?
   end
 
+  def update?
+    owner?
+  end
+
   def destroy?
     owner? || post_owner? || admin?
   end
