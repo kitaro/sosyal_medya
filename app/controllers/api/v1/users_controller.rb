@@ -93,13 +93,13 @@ module Api
 
       # GET /api/v1/users/:id/posts
       def posts
-        per_page = (params[:per_page] || 20).to_i
-        page = (params[:page] || 1).to_i
+        per_page = [[( params[:per_page] || 20 ).to_i, 1].max, 50].min
+        page = [( params[:page] || 1 ).to_i, 1].max
         user_id = @user.id.to_i
 
         visibility_condition = if current_user&.id == @user.id
                                  if %w[followers private].include?(params[:visibility])
-                                   "posts.visibility = '#{params[:visibility]}'"
+                                   "posts.visibility = #{ActiveRecord::Base.connection.quote(params[:visibility])}"
                                  else
                                    "1=1"
                                  end
@@ -154,7 +154,9 @@ module Api
 
         offset = (page - 1) * per_page
         order_clause = params[:type] == 'received_bookmarks' ? 'bookmarks_received_count DESC' : 'feed_time DESC'
-        feed_rows = ActiveRecord::Base.connection.select_all("#{source_sql} ORDER BY #{order_clause} LIMIT #{per_page} OFFSET #{offset}").to_a
+        feed_rows = ActiveRecord::Base.connection.select_all(
+          "#{source_sql} ORDER BY #{order_clause} LIMIT #{per_page.to_i} OFFSET #{offset.to_i}"
+        ).to_a
 
         post_ids, posts_map = load_posts_from_feed_rows(feed_rows)
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)

@@ -29,6 +29,10 @@ class User < ApplicationRecord
   # Validations
   validates :email, presence: true, uniqueness: { case_sensitive: false }, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :username, presence: true, uniqueness: { case_sensitive: false }, length: { minimum: 3, maximum: 30 }, format: { with: /\A[a-zA-Z0-9_]+\z/, message: "only allows letters, numbers, and underscores" }
+  validates :password, length: { minimum: 8, maximum: 72 },
+                      format: { with: /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
+                                message: "must include at least one lowercase letter, one uppercase letter, and one digit" },
+                      if: :password_digest_changed?
   validates :account_status, inclusion: { in: %w[active suspended deleted] }
 
   # Callbacks

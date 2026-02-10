@@ -10,10 +10,10 @@ class Like < ApplicationRecord
   private
 
   def increment_likes_received_count
-    post.user.stat.increment!(:likes_received_count)
+    post.user.stat.atomic_increment!(:likes_received_count)
   end
 
   def decrement_likes_received_count
-    post.user.stat.decrement!(:likes_received_count) if post.user.stat.likes_received_count > 0
+    post.user.stat.atomic_decrement!(:likes_received_count)
   end
 end

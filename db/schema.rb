@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_10_120111) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_10_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -52,7 +52,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_10_120111) do
     t.index ["collection_name"], name: "index_bookmarks_on_collection_name"
     t.index ["created_at"], name: "index_bookmarks_on_created_at"
     t.index ["post_id"], name: "index_bookmarks_on_post_id"
-    t.index ["user_id", "post_id", "collection_name"], name: "index_bookmarks_on_user_post_collection", unique: true
+    t.index ["user_id", "post_id", "collection_name"], name: "index_bookmarks_on_user_post_collection_not_null", unique: true, where: "(collection_name IS NOT NULL)"
+    t.index ["user_id", "post_id"], name: "index_bookmarks_on_user_post_null_collection", unique: true, where: "(collection_name IS NULL)"
     t.index ["user_id"], name: "index_bookmarks_on_user_id"
   end
 
@@ -120,6 +121,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_10_120111) do
     t.index ["created_at"], name: "index_notifications_on_created_at"
     t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable_type_and_notifiable_id"
     t.index ["read_at"], name: "index_notifications_on_read_at"
+    t.index ["recipient_id", "created_at"], name: "index_notifications_unread", where: "(read_at IS NULL)"
     t.index ["recipient_id"], name: "index_notifications_on_recipient_id"
   end
 
@@ -192,7 +194,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_10_120111) do
     t.bigint "user_id", null: false
     t.index ["created_at"], name: "index_reposts_on_created_at"
     t.index ["original_post_id"], name: "index_reposts_on_original_post_id"
-    t.index ["user_id", "original_post_id", "comment"], name: "index_reposts_on_user_post_comment", unique: true
+    t.index ["user_id", "original_post_id"], name: "index_reposts_on_user_id_and_original_post_id", unique: true
     t.index ["user_id"], name: "index_reposts_on_user_id"
   end
 
@@ -290,6 +292,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_10_120111) do
     t.index ["token_type"], name: "index_user_tokens_on_token_type"
     t.index ["used_at"], name: "index_user_tokens_on_used_at"
     t.index ["used_ip_address"], name: "index_user_tokens_on_used_ip_address"
+    t.index ["user_id", "token_type"], name: "index_user_tokens_active", where: "(used_at IS NULL)"
     t.index ["user_id"], name: "index_user_tokens_on_user_id"
   end
 

@@ -2,7 +2,8 @@ class Repost < ApplicationRecord
   belongs_to :user
   belongs_to :original_post, class_name: 'Post', counter_cache: :reposts_count
 
-  validates :user_id, uniqueness: { scope: [:original_post_id, :comment], message: "already reposted" }
+  validates :user_id, uniqueness: { scope: :original_post_id, message: "already reposted this post" }
+  validates :comment, length: { maximum: 500 }, allow_nil: true
   validate :cannot_repost_own_post
 
   scope :simple, -> { where(comment: nil) }
@@ -27,10 +28,10 @@ class Repost < ApplicationRecord
   end
 
   def increment_reposts_received_count
-    original_post.user.stat.increment!(:reposts_received_count)
+    original_post.user.stat.atomic_increment!(:reposts_received_count)
   end
 
   def decrement_reposts_received_count
-    original_post.user.stat.decrement!(:reposts_received_count) if original_post.user.stat.reposts_received_count > 0
+    original_post.user.stat.atomic_decrement!(:reposts_received_count)
   end
 end

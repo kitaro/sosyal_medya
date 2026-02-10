@@ -5,8 +5,8 @@ module Api
 
       # GET /api/v1/posts (Feed)
       def index
-        per_page = (params[:per_page] || 20).to_i
-        page = (params[:page] || 1).to_i
+        per_page = [[(params[:per_page] || 20).to_i, 1].max, 50].min
+        page = [(params[:page] || 1).to_i, 1].max
 
         if current_user
           following_ids_array = Followship.where(follower_id: current_user.id, status: 'accepted').pluck(:followed_id)
@@ -102,7 +102,9 @@ module Api
       def create
         @post = current_user.posts.build(post_params)
 
-        if @post.save
+        ActiveRecord::Base.transaction do
+          @post.save!
+
           # Handle images (max 4)
           if params[:images].present?
             Array(params[:images]).first(4).each_with_index do |image, index|
@@ -116,20 +118,20 @@ module Api
               @post.post_categories.create!(category_id: category_id)
             end
           end
-
-          render json: {
-            post: serialize_post(@post,
-              include_visibility: true,
-              include_reposts_count: true,
-              include_category: true,
-              include_media: true,
-              detailed_media: true,
-              include_current_user_state: true
-            )
-          }, status: :created
-        else
-          render json: { errors: @post.errors.full_messages }, status: :unprocessable_entity
         end
+
+        render json: {
+          post: serialize_post(@post,
+            include_visibility: true,
+            include_reposts_count: true,
+            include_category: true,
+            include_media: true,
+            detailed_media: true,
+            include_current_user_state: true
+          )
+        }, status: :created
+      rescue ActiveRecord::RecordInvalid => e
+        render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
       end
 
       # PATCH /api/v1/posts/:id

@@ -12,10 +12,10 @@ class Comment < ApplicationRecord
   private
 
   def increment_comments_received_count
-    post.user.stat.increment!(:comments_received_count)
+    post.user.stat.atomic_increment!(:comments_received_count)
   end
 
   def decrement_comments_received_count
-    post.user.stat.decrement!(:comments_received_count) if post.user.stat.comments_received_count > 0
+    post.user.stat.atomic_decrement!(:comments_received_count)
   end
 end

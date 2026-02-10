@@ -5,7 +5,7 @@ module Api
 
       # GET /api/v1/search?q=query
       def index
-        query = params[:q]
+        query = params[:q].to_s.strip.first(100)
 
         if query.blank?
           render json: { error: 'Query parameter is required' }, status: :bad_request
@@ -34,7 +34,7 @@ module Api
 
       # GET /api/v1/search/users?q=query
       def users
-        query = params[:q]
+        query = params[:q].to_s.strip.first(100)
 
         @users = User.where('username ILIKE ? OR email ILIKE ?', "%#{query}%", "%#{query}%")
                     .includes(:user_profile, :user_stat)
@@ -49,7 +49,7 @@ module Api
 
       # GET /api/v1/search/posts?q=query
       def posts
-        query = params[:q]
+        query = params[:q].to_s.strip.first(100)
 
         @posts = Post.visible_to_public
                     .where('content ILIKE ?', "%#{query}%")
@@ -66,7 +66,7 @@ module Api
 
       # GET /api/v1/search/categories?q=query
       def categories
-        query = params[:q]
+        query = params[:q].to_s.strip.first(100)
 
         @categories = Category.where('name ILIKE ? OR description ILIKE ?', "%#{query}%", "%#{query}%")
                              .page(params[:page])

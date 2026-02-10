@@ -5,7 +5,7 @@ class Category < ApplicationRecord
   has_many :post_categories, dependent: :destroy
 
   validates :name, presence: true, length: { maximum: 50 }
-  validates :slug, presence: true, format: { with: /\A[a-z0-9-]+\z/, message: "only allows lowercase letters, numbers, and hyphens" }
+  validates :slug, presence: true, length: { maximum: 100 }, format: { with: /\A[a-z0-9_-]+\z/, message: "only allows lowercase letters, numbers, hyphens, and underscores" }
   validates :color, format: { with: /\A#[0-9A-Fa-f]{6}\z/, message: "must be a valid hex color" }, allow_blank: true
 
   # System categories (user_id is NULL)

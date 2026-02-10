@@ -2,33 +2,51 @@ class UserStat < ApplicationRecord
   belongs_to :user
 
   # Validations
-  validates :followers_count, :following_count, :posts_count, :likes_received_count, 
+  validates :followers_count, :following_count, :posts_count, :likes_received_count,
             :comments_received_count, :reposts_received_count, :sign_in_count,
             numericality: { greater_than_or_equal_to: 0 }
 
-  # Methods
+  COUNTER_COLUMNS = %w[
+    followers_count following_count posts_count
+    likes_received_count comments_received_count reposts_received_count
+  ].freeze
+
+  # Genel atomik increment/decrement — diger modeller icin (Like, Comment, Repost)
+  def atomic_increment!(column)
+    raise ArgumentError, "Invalid counter: #{column}" unless COUNTER_COLUMNS.include?(column.to_s)
+
+    self.class.where(id: id).update_all("#{column} = #{column} + 1")
+  end
+
+  def atomic_decrement!(column)
+    raise ArgumentError, "Invalid counter: #{column}" unless COUNTER_COLUMNS.include?(column.to_s)
+
+    self.class.where(id: id).update_all("#{column} = GREATEST(#{column} - 1, 0)")
+  end
+
+  # Ozel atomik metodlar
   def increment_followers!
-    increment!(:followers_count)
+    self.class.where(id: id).update_all("followers_count = followers_count + 1")
   end
 
   def decrement_followers!
-    decrement!(:followers_count) if followers_count > 0
+    self.class.where(id: id).update_all("followers_count = GREATEST(followers_count - 1, 0)")
   end
 
   def increment_following!
-    increment!(:following_count)
+    self.class.where(id: id).update_all("following_count = following_count + 1")
   end
 
   def decrement_following!
-    decrement!(:following_count) if following_count > 0
+    self.class.where(id: id).update_all("following_count = GREATEST(following_count - 1, 0)")
   end
 
   def increment_posts!
-    increment!(:posts_count)
+    self.class.where(id: id).update_all("posts_count = posts_count + 1")
   end
 
   def decrement_posts!
-    decrement!(:posts_count) if posts_count > 0
+    self.class.where(id: id).update_all("posts_count = GREATEST(posts_count - 1, 0)")
   end
 
   def recalculate!
@@ -47,12 +65,10 @@ class UserStat < ApplicationRecord
   end
 
   def record_sign_in(ip_address)
-    update!(
-      sign_in_count: sign_in_count + 1,
-      last_sign_in_at: Time.current,
-      last_sign_in_ip: ip_address,
-      last_activity_at: Time.current
-    )
+    self.class.where(id: id).update_all([
+      "sign_in_count = sign_in_count + 1, last_sign_in_at = ?, last_sign_in_ip = ?, last_activity_at = ?",
+      Time.current, ip_address, Time.current
+    ])
   end
 
   def update_activity!

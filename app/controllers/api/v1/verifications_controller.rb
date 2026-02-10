@@ -1,6 +1,7 @@
 module Api
   module V1
     class VerificationsController < ApplicationController
+      include GeoLocatable
       skip_before_action :authenticate_user!
 
       # POST /api/v1/verify_email
@@ -88,12 +89,6 @@ module Api
         render json: { message: 'Verification email sent. Please check your inbox.' }
       end
 
-      private
-
-      def get_country_from_ip(ip)
-        # Implement with GeoIP gem or API
-        'TR'
-      end
     end
   end
 end

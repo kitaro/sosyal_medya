@@ -37,6 +37,12 @@ class ApplicationController < ActionController::API
   def authenticate_user!
     unless current_user
       render json: { error: "Unauthorized" }, status: :unauthorized
+      return
+    end
+
+    unless current_user.account_status == 'active'
+      session.delete(:user_id)
+      render json: { error: "Account is #{current_user.account_status}" }, status: :forbidden
     end
   end
 
