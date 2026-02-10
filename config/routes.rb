@@ -57,6 +57,7 @@ Rails.application.routes.draw do
 
           # Bookmark
           post 'bookmark', to: 'bookmarks#create'
+          delete 'bookmark', to: 'bookmarks#unbookmark'
         end
 
         # Comments

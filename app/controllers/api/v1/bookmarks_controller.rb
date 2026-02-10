@@ -4,7 +4,7 @@ module Api
       # GET /api/v1/bookmarks
       def index
         @bookmarks = current_user.bookmarks
-                                .includes(post: [{ user: :user_profile }, :primary_category])
+                                .includes(post: [{ user: :user_profile }, :primary_category, :post_images])
                                 .recent
                                 .page(params[:page])
                                 .per(20)
@@ -13,16 +13,28 @@ module Api
           @bookmarks = @bookmarks.in_collection(params[:collection])
         end
 
+        posts = @bookmarks.map(&:post)
+        liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state(posts, current_user)
+
         render json: {
-          bookmarks: @bookmarks.map { |b| bookmark_json(b) },
-          collections: Bookmark.collections_for_user(current_user),
+          posts: posts.map { |post|
+            serialize_post(post,
+              include_visibility: true,
+              include_reposts_count: true,
+              include_category: true,
+              include_media: true,
+              liked_post_ids: liked_ids,
+              bookmarked_post_ids: bookmarked_ids,
+              reposted_post_ids: reposted_ids
+            )
+          },
           meta: pagination_meta(@bookmarks)
         }
       end
 
-      # POST /api/v1/posts/:post_id/bookmark
+      # POST /api/v1/posts/:id/bookmark
       def create
-        @post = Post.find(params[:post_id])
+        @post = Post.find(params[:id])
         @bookmark = current_user.bookmarks.build(
           post: @post,
           collection_name: params[:collection_name],
@@ -34,6 +46,15 @@ module Api
         else
           render json: { errors: @bookmark.errors.full_messages }, status: :unprocessable_entity
         end
+      end
+
+      # DELETE /api/v1/posts/:id/bookmark
+      def unbookmark
+        @post = Post.find(params[:id])
+        @bookmark = current_user.bookmarks.find_by!(post: @post)
+        @bookmark.destroy
+
+        render json: { message: 'Bookmark removed' }
       end
 
       # DELETE /api/v1/bookmarks/:id
