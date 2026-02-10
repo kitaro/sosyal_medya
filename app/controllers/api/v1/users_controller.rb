@@ -69,7 +69,7 @@ module Api
                           .per(20)
 
         render json: {
-          followers: @followers.map { |u| serialize_user_full(u) },
+          followers: serialize_users_with_follow_status(@followers),
           total: @user.stat.followers_count,
           meta: pagination_meta(@followers)
         }
@@ -85,7 +85,7 @@ module Api
                           .per(20)
 
         render json: {
-          following: @following.map { |u| serialize_user_full(u) },
+          following: serialize_users_with_follow_status(@following),
           total: @user.stat.following_count,
           meta: pagination_meta(@following)
         }
@@ -174,6 +174,20 @@ module Api
       end
 
       private
+
+      def serialize_users_with_follow_status(users)
+        if current_user
+          following_ids = current_user.followships_as_follower.accepted.where(followed_id: users.map(&:id)).pluck(:followed_id).to_set
+          pending_ids = current_user.followships_as_follower.pending.where(followed_id: users.map(&:id)).pluck(:followed_id).to_set
+        end
+
+        users.map do |u|
+          data = serialize_user_full(u)
+          data[:is_following] = current_user ? following_ids.include?(u.id) : false
+          data[:follow_requested] = current_user ? pending_ids.include?(u.id) : false
+          data
+        end
+      end
 
       def set_user
         @user = User.includes(:user_profile, :user_stat).find(params[:id])

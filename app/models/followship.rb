@@ -13,7 +13,9 @@ class Followship < ApplicationRecord
   scope :pending, -> { where(status: 'pending') }
   scope :rejected, -> { where(status: 'rejected') }
 
-  after_commit :update_follower_counts, if: -> { saved_change_to_status? || destroyed? }
+  after_create_commit  :on_create_counts
+  after_update_commit  :on_update_counts
+  after_destroy_commit :on_destroy_counts
 
   def accept!
     update!(status: 'accepted')
@@ -48,18 +50,26 @@ class Followship < ApplicationRecord
     errors.add(:follower_id, "cannot follow yourself") if follower_id == followed_id
   end
 
-  def update_follower_counts
-    if destroyed?
-      if status == 'accepted'
-        followed.stat.decrement_followers!
-        follower.stat.decrement_following!
-      end
-    elsif status == 'accepted' && status_before_last_save != 'accepted'
+  def on_create_counts
+    return unless status == 'accepted'
+    followed.stat.increment_followers!
+    follower.stat.increment_following!
+  end
+
+  def on_update_counts
+    return unless saved_change_to_status?
+    if status == 'accepted'
       followed.stat.increment_followers!
       follower.stat.increment_following!
-    elsif status != 'accepted' && status_before_last_save == 'accepted'
+    elsif status_before_last_save == 'accepted'
       followed.stat.decrement_followers!
       follower.stat.decrement_following!
     end
+  end
+
+  def on_destroy_counts
+    return unless status == 'accepted'
+    followed.stat.decrement_followers!
+    follower.stat.decrement_following!
   end
 end
