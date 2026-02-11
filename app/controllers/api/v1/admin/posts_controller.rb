@@ -116,7 +116,7 @@ module Api
             images_count: images.size,
             has_media: media.any?,
             media_count: media.size,
-            total_categories: post.categories.count + 1
+            total_categories: post.categories.size + 1
           }
         end
 

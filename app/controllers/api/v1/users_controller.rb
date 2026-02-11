@@ -187,10 +187,10 @@ module Api
         user_id = @user.id.to_i
 
         visibility_condition = if current_user&.id == @user.id
-                                 if %w[followers private].include?(params[:visibility])
-                                   "posts.visibility = #{ActiveRecord::Base.connection.quote(params[:visibility])}"
-                                 else
-                                   "1=1"
+                                 case params[:visibility]
+                                 when 'followers' then "posts.visibility = 'followers'"
+                                 when 'private'   then "posts.visibility = 'private'"
+                                 else "1=1"
                                  end
                                elsif current_user&.following?(@user)
                                  "posts.visibility IN ('public', 'followers')"
