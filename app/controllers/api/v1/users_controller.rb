@@ -39,7 +39,8 @@ module Api
           stats['bookmarks_received_count'] = Bookmark.where(post_id: @user.posts.select(:id)).count
         end
 
-        user_categories = @user.categories.order(posts_count: :desc)
+        user_categories = Category.where(id: @user.posts.select(:primary_category_id).distinct)
+                                  .order(posts_count: :desc)
 
         response = {
           user: serialize_user_full(@user),
