@@ -14,6 +14,7 @@ class User < ApplicationRecord
   has_many :categories, dependent: :destroy
   has_many :reposts, dependent: :destroy
   has_many :bookmarks, dependent: :destroy
+  has_many :username_histories, dependent: :destroy
 
   # Followships
   has_many :followships_as_follower, class_name: 'Followship', foreign_key: 'follower_id', dependent: :destroy
@@ -34,6 +35,9 @@ class User < ApplicationRecord
                                 message: "must include at least one lowercase letter, one uppercase letter, and one digit" },
                       if: :password_digest_changed?
   validates :account_status, inclusion: { in: %w[active suspended deleted] }
+  validate :username_change_cooldown, if: :username_changed_on_existing_record?
+  validate :username_not_reserved_by_others, if: :username_changed_on_existing_record?
+  validate :username_not_reserved_on_create, on: :create
 
   # Callbacks
   after_create :create_associated_records
@@ -95,6 +99,47 @@ class User < ApplicationRecord
     preference.profile_visibility == 'private'
   end
 
+  def can_change_username?
+    username_change_info[:can_change]
+  end
+
+  def next_username_change_date
+    username_change_info[:next_change_date]
+  end
+
+  def username_change_info
+    @_username_change_info ||= begin
+      last_change = UsernameHistory.last_change_for_user(id)
+      if last_change.nil?
+        { can_change: true, next_change_date: nil }
+      else
+        eligible = last_change.changed_at + 30.days
+        {
+          can_change: last_change.changed_at <= 30.days.ago,
+          next_change_date: eligible > Time.current ? eligible : nil
+        }
+      end
+    end
+  end
+
+  def change_username!(new_username, ip_address: nil)
+    old_username = username
+
+    transaction do
+      update!(username: new_username)
+
+      username_histories.create!(
+        old_username: old_username,
+        new_username: new_username,
+        changed_at: Time.current,
+        reserved_until: 90.days.from_now,
+        changed_ip_address: ip_address
+      )
+    end
+
+    @_username_change_info = nil
+  end
+
   # Admin check - implement based on your needs
   def admin?
     # Option 1: Check email domain
@@ -117,5 +162,30 @@ class User < ApplicationRecord
     create_user_profile! unless user_profile
     create_user_preference! unless user_preference
     create_user_stat! unless user_stat
+  end
+
+  def username_changed_on_existing_record?
+    persisted? && username_changed?
+  end
+
+  def username_change_cooldown
+    unless can_change_username?
+      next_date = next_username_change_date
+      errors.add(:username, "can only be changed once every 30 days. Next change available: #{next_date&.strftime('%B %d, %Y')}")
+    end
+  end
+
+  def username_not_reserved_by_others
+    if UsernameHistory.username_reserved?(username) && !UsernameHistory.reserved_by_user?(username, id)
+      errors.add(:username, "is currently reserved and unavailable")
+    end
+  end
+
+  def username_not_reserved_on_create
+    return if username.blank?
+
+    if UsernameHistory.username_reserved?(username)
+      errors.add(:username, "is currently unavailable")
+    end
   end
 end

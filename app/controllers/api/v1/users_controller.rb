@@ -5,6 +5,33 @@ module Api
       skip_before_action :authenticate_user!, only: [ :create, :show, :posts ]
       before_action :set_user, only: [ :show, :update, :posts ]
 
+      # GET /api/v1/users/check_username?username=xxx
+      def check_username
+        username = params[:username].to_s.strip
+
+        if username.length < 3 || username.length > 30
+          return render json: { available: false, reason: "length" }
+        end
+
+        unless username.match?(/\A[a-zA-Z0-9_]+\z/)
+          return render json: { available: false, reason: "format" }
+        end
+
+        if username.downcase == current_user.username.downcase
+          return render json: { available: true }
+        end
+
+        if User.where("LOWER(username) = LOWER(?)", username).exists?
+          return render json: { available: false, reason: "taken" }
+        end
+
+        if UsernameHistory.username_reserved?(username) && !UsernameHistory.reserved_by_user?(username, current_user.id)
+          return render json: { available: false, reason: "reserved" }
+        end
+
+        render json: { available: true }
+      end
+
       # GET /api/v1/users/:id
       def show
         stats = @user.stat.as_json
@@ -12,13 +39,23 @@ module Api
           stats['bookmarks_received_count'] = Bookmark.where(post_id: @user.posts.select(:id)).count
         end
 
-        render json: {
+        response = {
           user: serialize_user_full(@user),
           profile: @user.profile,
           stats: stats,
           is_following: current_user&.following?(@user),
           follow_requested: current_user&.follow_requested?(@user)
         }
+
+        if current_user&.id == @user.id
+          response[:username_change_info] = @user.username_change_info.merge(
+            history: @user.username_histories.recent_first.limit(5).map do |h|
+              { old_username: h.old_username, new_username: h.new_username, changed_at: h.changed_at }
+            end
+          )
+        end
+
+        render json: response
       end
 
       # POST /api/v1/users (Registration)
@@ -52,11 +89,33 @@ module Api
       def update
         authorize @user
 
+        # Kullanici adi degisikligi
+        if params[:user]&.key?(:username)
+          new_username = params[:user][:username]
+
+          unless @user.can_change_username?
+            return render json: {
+              error: "Username can only be changed once every 30 days",
+              next_change_date: @user.next_username_change_date
+            }, status: :unprocessable_entity
+          end
+
+          @user.change_username!(new_username, ip_address: request.remote_ip)
+          return render json: {
+            user: serialize_user_full(@user),
+            profile: @user.profile,
+            message: "Username changed successfully"
+          }
+        end
+
+        # Profil guncelleme
         if @user.profile.update(profile_params)
           render json: { user: serialize_user_full(@user), profile: @user.profile }
         else
           render json: { errors: @user.profile.errors.full_messages }, status: :unprocessable_entity
         end
+      rescue ActiveRecord::RecordInvalid => e
+        render json: { errors: e.record.errors.full_messages }, status: :unprocessable_entity
       end
 
       # GET /api/v1/users/:id/followers

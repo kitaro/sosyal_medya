@@ -80,7 +80,8 @@ module Api
             email: current_user.email,
             profile: current_user.profile,
             stats: current_user.stat,
-            preferences: current_user.preference
+            preferences: current_user.preference,
+            username_change_info: current_user.username_change_info
           }
         }
       end

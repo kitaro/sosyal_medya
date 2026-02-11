@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_10_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_11_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -296,6 +296,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_10_160000) do
     t.index ["user_id"], name: "index_user_tokens_on_user_id"
   end
 
+  create_table "username_histories", force: :cascade do |t|
+    t.datetime "changed_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
+    t.string "changed_ip_address"
+    t.datetime "created_at", null: false
+    t.string "new_username", null: false
+    t.string "old_username", null: false
+    t.datetime "reserved_until", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["old_username", "reserved_until"], name: "index_username_histories_on_reservation"
+    t.index ["old_username"], name: "index_username_histories_on_old_username"
+    t.index ["user_id", "changed_at"], name: "index_username_histories_on_user_history"
+    t.index ["user_id"], name: "index_username_histories_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "account_status", default: "active", null: false
     t.datetime "created_at", null: false
@@ -337,4 +352,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_10_160000) do
   add_foreign_key "user_profiles", "users"
   add_foreign_key "user_stats", "users"
   add_foreign_key "user_tokens", "users"
+  add_foreign_key "username_histories", "users"
 end

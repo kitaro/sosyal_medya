@@ -23,6 +23,10 @@ Rails.application.routes.draw do
 
       # Users
       resources :users, only: [:show, :update] do
+        collection do
+          get 'check_username'
+        end
+
         member do
           get 'followers'
           get 'following'
