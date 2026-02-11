@@ -12,11 +12,8 @@ module Api
           following_ids_array = Followship.where(follower_id: current_user.id, status: 'accepted').pluck(:followed_id)
           repost_user_ids = [current_user.id] + following_ids_array
 
-          following_ids_sql = following_ids_array.empty? ? '0' : following_ids_array.map(&:to_i).join(',')
-          repost_user_ids_sql = repost_user_ids.map(&:to_i).join(',')
-
-          regular_sql = build_feed_regular_sql(current_user_id: current_user.id, following_ids_sql: following_ids_sql)
-          repost_sql = build_repost_sql(user_ids_sql: repost_user_ids_sql)
+          regular_sql = build_feed_regular_sql(current_user_id: current_user.id, following_ids: following_ids_array.presence || [0])
+          repost_sql = build_repost_sql(user_ids: repost_user_ids)
 
           source_sql = "(#{regular_sql}) UNION ALL (#{repost_sql})"
           feed_rows, total_count = execute_feed_query(source_sql, page: page, per_page: per_page)

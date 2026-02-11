@@ -29,6 +29,10 @@ module SosyalMedya
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
 
+    # I18n
+    config.i18n.available_locales = [:en, :tr]
+    config.i18n.default_locale = :en
+
     # Rails 8.1'de session için middleware ekle
     config.middleware.use ActionDispatch::Cookies
     config.middleware.use ActionDispatch::Session::CookieStore, 

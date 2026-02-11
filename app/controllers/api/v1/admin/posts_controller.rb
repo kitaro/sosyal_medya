@@ -103,7 +103,7 @@ module Api
             total_likes: post.likes_count,
             total_comments: post.comments_count,
             total_reposts: post.reposts_count,
-            total_bookmarks: post.bookmarks.size,
+            total_bookmarks: post.bookmarks.count,
             engagement_rate: calculate_engagement_rate(post)
           }
         end
@@ -116,7 +116,7 @@ module Api
             images_count: images.size,
             has_media: media.any?,
             media_count: media.size,
-            total_categories: post.categories.size + 1
+            total_categories: post.categories.count + 1
           }
         end
 

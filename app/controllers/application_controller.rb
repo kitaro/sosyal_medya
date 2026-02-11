@@ -6,27 +6,28 @@ class ApplicationController < ActionController::API
   include CategorySerializer
   include PostSerializer
 
+  before_action :set_locale
   before_action :authenticate_user!
 
-  rescue_from ActiveRecord::RecordNotFound, with: :not_found
-  rescue_from ActiveRecord::RecordInvalid, with: :unprocessable_entity
   rescue_from ActionController::ParameterMissing, with: :bad_request
   rescue_from Pundit::NotAuthorizedError, with: :forbidden
 
-  # Tüm controller’larda RecordNotFound hatalarını yakala
   rescue_from ActiveRecord::RecordNotFound do |exception|
     Rails.logger.warn "Record not found: #{exception.class} - #{exception.message}, user_id=#{current_user&.id}"
-
     render json: { error: "Record not found" }, status: :not_found
   end
 
-  # Optional: diğer global hatalar
   rescue_from ActiveRecord::RecordInvalid do |exception|
     Rails.logger.warn "Validation failed: #{exception.record.errors.full_messages.join(', ')}"
     render json: { error: exception.record.errors.full_messages }, status: :unprocessable_entity
   end
 
   private
+
+  def set_locale
+    locale = request.headers['Accept-Language']&.scan(/\A[a-z]{2}/)&.first
+    I18n.locale = I18n.available_locales.map(&:to_s).include?(locale) ? locale : I18n.default_locale
+  end
 
   def current_user
     return @current_user if defined?(@current_user)
@@ -41,17 +42,10 @@ class ApplicationController < ActionController::API
     end
 
     unless current_user.account_status == 'active'
-      session.delete(:user_id)
-      render json: { error: "Account is #{current_user.account_status}" }, status: :forbidden
+      reset_session
+      render json: { error: I18n.t('session.account_inactive') }, status: :forbidden
+      return
     end
-  end
-
-  def not_found(exception)
-    render json: { error: exception.message }, status: :not_found
-  end
-
-  def unprocessable_entity(exception)
-    render json: { error: exception.record.errors.full_messages }, status: :unprocessable_entity
   end
 
   def bad_request(exception)

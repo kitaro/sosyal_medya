@@ -3,7 +3,7 @@ module Api
     class UsersController < ApplicationController
       include GeoLocatable
       include FeedQuery
-      skip_before_action :authenticate_user!, only: [ :create, :show, :posts ]
+      skip_before_action :authenticate_user!, only: [ :create, :show, :posts, :check_username, :check_email ]
       before_action :set_user, only: [ :show, :update, :posts ]
 
       # GET /api/v1/users/check_username?username=xxx
@@ -18,7 +18,7 @@ module Api
           return render json: { available: false, reason: "format" }
         end
 
-        if username.downcase == current_user.username.downcase
+        if current_user && username.downcase == current_user.username.downcase
           return render json: { available: true }
         end
 
@@ -26,8 +26,29 @@ module Api
           return render json: { available: false, reason: "taken" }
         end
 
-        if UsernameHistory.username_reserved?(username) && !UsernameHistory.reserved_by_user?(username, current_user.id)
-          return render json: { available: false, reason: "reserved" }
+        if UsernameHistory.username_reserved?(username)
+          if current_user.nil? || !UsernameHistory.reserved_by_user?(username, current_user.id)
+            return render json: { available: false, reason: "reserved" }
+          end
+        end
+
+        render json: { available: true }
+      end
+
+      # GET /api/v1/users/check_email?email=xxx
+      def check_email
+        email = params[:email].to_s.strip.downcase
+
+        unless email.match?(URI::MailTo::EMAIL_REGEXP)
+          return render json: { available: false, reason: "format" }
+        end
+
+        if current_user && email == current_user.email.downcase
+          return render json: { available: true }
+        end
+
+        if User.where("LOWER(email) = LOWER(?)", email).exists?
+          return render json: { available: false, reason: "taken" }
         end
 
         render json: { available: true }
@@ -85,7 +106,7 @@ module Api
           # UserMailer.verification_email(@user, token.token).deliver_later
 
           render json: {
-            message: "User created successfully. Please check your email for verification.",
+            message: I18n.t('verification.user_created'),
             user: serialize_user_full(@user)
           }, status: :created
         else
@@ -178,16 +199,16 @@ module Api
                                end
 
         regular_sql = build_regular_posts_sql(user_id: user_id, visibility_condition: visibility_condition)
-        repost_sql = build_repost_sql(user_ids_sql: user_id.to_s)
+        repost_sql = build_repost_sql(user_ids: [user_id])
 
-        received_bookmarks_sql = <<~SQL
+        received_bookmarks_sql = sanitize_feed_sql(<<~SQL, user_id)
           SELECT posts.id AS post_id, posts.created_at AS feed_time,
                  NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
                  NULL::text AS repost_comment,
                  COUNT(bookmarks.id) AS bookmarks_received_count
           FROM posts
           INNER JOIN bookmarks ON bookmarks.post_id = posts.id
-          WHERE posts.user_id = #{user_id}
+          WHERE posts.user_id = ?
           GROUP BY posts.id, posts.created_at
         SQL
 

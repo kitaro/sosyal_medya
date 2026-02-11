@@ -25,6 +25,7 @@ Rails.application.routes.draw do
       resources :users, only: [:show, :update] do
         collection do
           get 'check_username'
+          get 'check_email'
         end
 
         member do

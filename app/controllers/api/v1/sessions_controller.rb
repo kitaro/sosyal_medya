@@ -10,6 +10,7 @@ module Api
 
         if @user&.authenticate(params[:password])
           if @user.email_verified?
+            reset_session
             session[:user_id] = @user.id
 
             # Log the login
@@ -29,7 +30,7 @@ module Api
             @user.stat.record_sign_in(request.remote_ip)
 
             render json: {
-              message: 'Logged in successfully',
+              message: I18n.t('session.logged_in'),
               user: {
                 id: @user.id,
                 username: @user.username,
@@ -47,7 +48,7 @@ module Api
               }
             }
           else
-            render json: { error: 'Please verify your email first' }, status: :forbidden
+            render json: { error: I18n.t('session.verify_email') }, status: :forbidden
           end
         else
           # Log failed attempt
@@ -61,14 +62,14 @@ module Api
             )
           end
 
-          render json: { error: 'Invalid email or password' }, status: :unauthorized
+          render json: { error: I18n.t('session.invalid_credentials') }, status: :unauthorized
         end
       end
 
       # DELETE /api/v1/logout
       def destroy
-        session[:user_id] = nil
-        render json: { message: 'Logged out successfully' }
+        reset_session
+        render json: { message: I18n.t('session.logged_out') }
       end
 
       # GET /api/v1/me

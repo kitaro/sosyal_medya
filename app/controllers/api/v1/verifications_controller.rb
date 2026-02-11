@@ -13,13 +13,13 @@ module Api
         @token = UserToken.find_by(token: hashed_token, token_type: 'email_verification')
 
         unless @token
-          render json: { error: 'Invalid or expired token' }, status: :not_found
+          render json: { error: I18n.t('verification.invalid_token') }, status: :not_found
           return
         end
 
         # Check if token is valid
         unless @token.valid_token?
-          render json: { error: 'Token has expired or already been used' }, status: :unprocessable_entity
+          render json: { error: I18n.t('verification.token_expired') }, status: :unprocessable_entity
           return
         end
 
@@ -37,7 +37,7 @@ module Api
           # UserMailer.suspicious_verification(@token.user, @token).deliver_later
 
           render json: {
-            warning: 'Email verified, but we detected unusual activity. Please check your email.',
+            warning: I18n.t('verification.suspicious'),
             verified: true
           }
           return
@@ -47,7 +47,7 @@ module Api
         @token.user.update!(email_verified: true)
 
         render json: {
-          message: 'Email verified successfully',
+          message: I18n.t('verification.success'),
           user: {
             id: @token.user.id,
             username: @token.user.username,
@@ -57,32 +57,50 @@ module Api
       end
 
       # POST /api/v1/resend_verification
+      #
+      # Güvenlik: Kullanıcı var/yok, doğrulanmış/doğrulanmamış fark etmeksizin
+      # aynı başarı mesajı döner. Bu sayede saldırgan e-posta adreslerini
+      # enumerate edemez.
       def resend_verification
-        @user = User.find_by(email: params[:email])
+        @user = User.find_by(email: params[:email]&.strip&.downcase)
 
-        unless @user
-          render json: { error: 'User not found' }, status: :not_found
+        # Kullanıcı yoksa veya zaten doğrulanmışsa → sessizce aynı mesajı dön
+        unless @user && !@user.email_verified?
+          render json: { message: I18n.t('verification.resent') }
           return
         end
 
-        if @user.email_verified?
-          render json: { error: 'Email already verified' }, status: :unprocessable_entity
+        # Spam koruması: son 5 dakika içinde gönderilmişse tekrar gönderme
+        # updated_at kullanılır çünkü token yeniden gönderildiğinde touch yapılır
+        recently_sent = @user.user_tokens
+          .where(token_type: 'email_verification', used_at: nil)
+          .where('updated_at > ?', 5.minutes.ago)
+          .exists?
+
+        if recently_sent
+          render json: { error: I18n.t('verification.cooldown') }, status: :too_many_requests
           return
         end
 
-        # Invalidate old tokens
-        @user.user_tokens.where(token_type: 'email_verification', used_at: nil).update_all(used_at: Time.current)
+        # Geçerli (süresi dolmamış, kullanılmamış) token varsa onu tekrar gönder
+        existing_token = @user.user_tokens
+          .where(token_type: 'email_verification')
+          .active
+          .order(created_at: :desc)
+          .first
 
-        # Create new token
-        token = UserToken.create_email_verification!(@user,
+        token = existing_token || UserToken.create_email_verification!(@user,
           ip_address: request.remote_ip,
           country: get_country_from_ip(request.remote_ip)
         )
 
+        # Cooldown takibi: updated_at'i şimdiye güncelle
+        token.touch
+
         # Send verification email
         # UserMailer.verification_email(@user, token.token).deliver_later
 
-        render json: { message: 'Verification email sent. Please check your inbox.' }
+        render json: { message: I18n.t('verification.resent') }
       end
 
     end

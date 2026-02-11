@@ -1,0 +1,52 @@
+tr:
+  session:
+    logged_in: "Giriş başarılı"
+    logged_out: "Çıkış başarılı"
+    verify_email: "Lütfen önce e-postanızı doğrulayın"
+    invalid_credentials: "Geçersiz e-posta veya şifre"
+    account_inactive: "Hesabınız aktif değil"
+  verification:
+    invalid_token: "Geçersiz veya süresi dolmuş bağlantı"
+    token_expired: "Bağlantı süresi dolmuş veya zaten kullanılmış"
+    suspicious: "E-posta doğrulandı, ancak olağandışı bir etkinlik tespit ettik. Lütfen e-postanızı kontrol edin."
+    success: "E-posta başarıyla doğrulandı"
+    user_not_found: "Kullanıcı bulunamadı"
+    already_verified: "E-posta zaten doğrulanmış"
+    resent: "Doğrulama e-postası gönderildi. Lütfen gelen kutunuzu kontrol edin."
+    cooldown: "Lütfen tekrar göndermek için birkaç dakika bekleyin."
+    user_created: "Hesap oluşturuldu. Doğrulama için e-postanızı kontrol edin."
+  activerecord:
+    attributes:
+      user:
+        email: "E-posta"
+        username: "Kullanıcı adı"
+        password: "Şifre"
+        password_confirmation: "Şifre onayı"
+    errors:
+      models:
+        user:
+          attributes:
+            email:
+              taken: "zaten kullanılıyor"
+              blank: "boş bırakılamaz"
+              invalid: "geçersiz"
+            username:
+              taken: "zaten kullanılıyor"
+              blank: "boş bırakılamaz"
+              too_short: "çok kısa (en az %{count} karakter)"
+              too_long: "çok uzun (en fazla %{count} karakter)"
+              username_format: "sadece harf, rakam ve alt çizgi içerebilir"
+            password:
+              too_short: "çok kısa (en az %{count} karakter)"
+              too_long: "çok uzun (en fazla %{count} karakter)"
+              password_format: "en az bir küçük harf, bir büyük harf ve bir rakam içermelidir"
+            password_confirmation:
+              confirmation: "şifreler eşleşmiyor"
+  errors:
+    messages:
+      taken: "zaten kullanılıyor"
+      blank: "boş bırakılamaz"
+      too_short: "çok kısa (en az %{count} karakter)"
+      too_long: "çok uzun (en fazla %{count} karakter)"
+      invalid: "geçersiz"
+      confirmation: "eşleşmiyor"

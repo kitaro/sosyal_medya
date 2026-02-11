@@ -23,10 +23,17 @@ Rack::Attack.throttle("login/ip", limit: 5, period: 1.minute) do |req|
 end
 
 # ------------------------------------------------
-# Kayit spam koruması: 3 kayit / saat / IP
+# Kayit spam koruması: 10 kayit / saat / IP
 # ------------------------------------------------
-Rack::Attack.throttle("register/ip", limit: 3, period: 1.hour) do |req|
+Rack::Attack.throttle("register/ip", limit: 10, period: 1.hour) do |req|
   req.ip if req.path == "/api/v1/users" && req.post?
+end
+
+# ------------------------------------------------
+# Email/username kontrol: 30 / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("check/ip", limit: 30, period: 1.minute) do |req|
+  req.ip if req.path.match?(%r{/api/v1/users/check_}) && req.get?
 end
 
 # ------------------------------------------------
@@ -58,6 +65,13 @@ Rack::Attack.throttle("follow/ip", limit: 20, period: 1.minute) do |req|
 end
 
 # ------------------------------------------------
+# Doğrulama e-postası tekrar gönderme: 5 / saat / IP
+# ------------------------------------------------
+Rack::Attack.throttle("resend_verification/ip", limit: 5, period: 1.hour) do |req|
+  req.ip if req.path == "/api/v1/resend_verification" && req.post?
+end
+
+# ------------------------------------------------
 # Arama: 20 / dakika / IP
 # ------------------------------------------------
 Rack::Attack.throttle("search/ip", limit: 20, period: 1.minute) do |req|
@@ -67,10 +81,12 @@ end
 # ------------------------------------------------
 # Throttle response: 429 Too Many Requests
 # ------------------------------------------------
-Rack::Attack.throttled_responder = lambda do |_request|
+Rack::Attack.throttled_responder = lambda do |request|
+  lang = request.env["HTTP_ACCEPT_LANGUAGE"]&.slice(0, 2)
+  message = lang == "tr" ? "Çok fazla istek gönderdiniz, lütfen bekleyin" : "Too many requests, please wait"
   [
     429,
     { "Content-Type" => "application/json" },
-    [{ error: "Cok fazla istek gonderdiniz, lutfen bekleyin" }.to_json]
+    [{ error: message }.to_json]
   ]
 end

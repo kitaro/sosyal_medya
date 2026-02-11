@@ -4,40 +4,43 @@ module FeedQuery
   private
 
   def build_regular_posts_sql(user_id:, visibility_condition: "1=1")
-    <<~SQL
+    sanitize_feed_sql(<<~SQL, user_id.to_i)
       SELECT posts.id AS post_id, posts.created_at AS feed_time,
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
              NULL::text AS repost_comment
       FROM posts
-      WHERE posts.user_id = #{user_id.to_i} AND #{visibility_condition}
+      WHERE posts.user_id = ? AND #{visibility_condition}
     SQL
   end
 
-  def build_feed_regular_sql(current_user_id:, following_ids_sql:)
-    <<~SQL
+  def build_feed_regular_sql(current_user_id:, following_ids:)
+    sanitize_feed_sql(<<~SQL, current_user_id.to_i, following_ids)
       SELECT posts.id AS post_id, posts.created_at AS feed_time,
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
              NULL::text AS repost_comment
       FROM posts
-      WHERE (posts.user_id = #{current_user_id.to_i}
+      WHERE (posts.user_id = ?
              OR posts.visibility = 'public'
-             OR (posts.visibility = 'followers' AND posts.user_id IN (#{following_ids_sql})))
+             OR (posts.visibility = 'followers' AND posts.user_id IN (?)))
     SQL
   end
 
-  def build_repost_sql(user_ids_sql:)
-    <<~SQL
+  def build_repost_sql(user_ids:)
+    sanitize_feed_sql(<<~SQL, user_ids)
       SELECT reposts.original_post_id AS post_id, reposts.created_at AS feed_time,
              reposts.user_id AS repost_user_id, users.username AS repost_username,
              reposts.comment AS repost_comment
       FROM reposts
       INNER JOIN users ON users.id = reposts.user_id
       INNER JOIN posts ON posts.id = reposts.original_post_id
-      WHERE reposts.user_id IN (#{user_ids_sql})
+      WHERE reposts.user_id IN (?)
     SQL
   end
 
+  ALLOWED_FEED_ORDERS = %w[feed_time\ DESC bookmarks_received_count\ DESC].freeze
+
   def execute_feed_query(source_sql, page:, per_page:, order: 'feed_time DESC')
+    order = 'feed_time DESC' unless ALLOWED_FEED_ORDERS.include?(order)
     total_count = ActiveRecord::Base.connection.select_value("SELECT COUNT(*) FROM (#{source_sql}) AS feed").to_i
     offset = (page - 1) * per_page
     feed_rows = ActiveRecord::Base.connection.select_all(
@@ -50,5 +53,9 @@ module FeedQuery
     per_page = [[(params[:per_page] || 20).to_i, 1].max, 50].min
     page = [(params[:page] || 1).to_i, 1].max
     [page, per_page]
+  end
+
+  def sanitize_feed_sql(template, *binds)
+    ActiveRecord::Base.sanitize_sql_array([template, *binds])
   end
 end
