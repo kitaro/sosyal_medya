@@ -5,7 +5,7 @@ class Category < ApplicationRecord
   has_many :post_categories, dependent: :destroy
 
   validates :name, presence: true, length: { maximum: 50 }
-  validates :slug, presence: true, length: { maximum: 100 }, format: { with: /\A[a-z0-9_-]+\z/, message: "only allows lowercase letters, numbers, hyphens, and underscores" }
+  validates :slug, presence: true, length: { maximum: 100 }, uniqueness: { case_sensitive: false }, format: { with: /\A[a-zA-Z0-9_-]+\z/, message: "only allows letters, numbers, hyphens, and underscores" }
   validates :color, format: { with: /\A#[0-9A-Fa-f]{6}\z/, message: "must be a valid hex color" }, allow_blank: true
 
   # System categories (user_id is NULL)
@@ -31,6 +31,9 @@ class Category < ApplicationRecord
   private
 
   def generate_slug
-    self.slug = name.to_s.downcase.gsub(/[^a-z0-9]+/, '-').gsub(/(^-|-$)/, '')
+    loop do
+      self.slug = SecureRandom.alphanumeric(8)
+      break unless Category.where(slug: slug).where.not(id: id).exists?
+    end
   end
 end
