@@ -47,6 +47,14 @@ class User < ApplicationRecord
   scope :verified, -> { where(email_verified: true) }
   scope :unverified, -> { where(email_verified: false) }
 
+  def self.find_by_username_or_id!(param)
+    if param.to_s.match?(/\A\d+\z/)
+      find(param)
+    else
+      find_by!(username: param)
+    end
+  end
+
   # Instance Methods
   def profile
     user_profile || build_user_profile

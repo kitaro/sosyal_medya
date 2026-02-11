@@ -8,6 +8,7 @@ module PostSerializer
                      preview_comments_map: nil)
     data = {
       id: post.id,
+      short_code: post.short_code,
       content: post.content,
       likes_count: post.likes_count,
       comments_count: post.comments_count,
@@ -80,6 +81,7 @@ module PostSerializer
 
     data = {
       id: post.id,
+      short_code: post.short_code,
       content: post.content,
       likes_count: post.likes_count,
       comments_count: post.comments_count,

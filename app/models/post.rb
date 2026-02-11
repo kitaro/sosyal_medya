@@ -49,11 +49,20 @@ class Post < ApplicationRecord
       following_ids
     )
   }
+  before_create :assign_short_code
   after_create :increment_user_posts_count
   after_destroy :decrement_user_posts_count
 
   before_validation :set_default_visibility, on: :create
   before_validation :ensure_primary_category, on: :create
+
+  def self.find_by_short_code_or_id!(param)
+    if param.to_s.match?(/\A\d+\z/)
+      find(param)
+    else
+      find_by!(short_code: param)
+    end
+  end
 
   # Check if user can view this post
   def visible_to?(viewer)
@@ -91,6 +100,13 @@ class Post < ApplicationRecord
 
   def decrement_user_posts_count
     user.stat.decrement_posts!
+  end
+
+  def assign_short_code
+    loop do
+      self.short_code = SecureRandom.alphanumeric(8)
+      break unless Post.exists?(short_code: short_code)
+    end
   end
 
   def set_default_visibility

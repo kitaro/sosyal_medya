@@ -3,7 +3,7 @@ module Api
     class RepostsController < ApplicationController
       # POST /api/v1/posts/:id/repost
       def create
-        @post = Post.find(params[:id])
+        @post = Post.find_by_short_code_or_id!(params[:id])
         @repost = current_user.reposts.build(
           original_post: @post,
           comment: params[:comment]

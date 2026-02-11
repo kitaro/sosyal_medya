@@ -3,7 +3,7 @@ module Api
     class FollowshipsController < ApplicationController
       # POST /api/v1/users/:user_id/follow
       def create
-        @user = User.find(params[:user_id])
+        @user = User.find_by_username_or_id!(params[:user_id])
         result = FollowService.follow(follower: current_user, followed: @user)
 
         if result.success?
@@ -18,7 +18,7 @@ module Api
 
       # DELETE /api/v1/users/:user_id/follow
       def destroy
-        @user = User.find(params[:user_id])
+        @user = User.find_by_username_or_id!(params[:user_id])
         FollowService.unfollow(follower: current_user, followed: @user)
 
         render json: { message: 'Unfollowed user' }

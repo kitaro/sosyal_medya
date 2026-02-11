@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_11_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_11_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -177,11 +177,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_11_100000) do
     t.integer "likes_count", default: 0, null: false
     t.bigint "primary_category_id", null: false
     t.integer "reposts_count", default: 0, null: false
+    t.string "short_code", limit: 8, null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.string "visibility", default: "public", null: false
     t.index ["created_at"], name: "index_posts_on_created_at"
     t.index ["primary_category_id"], name: "index_posts_on_primary_category_id"
+    t.index ["short_code"], name: "index_posts_on_short_code", unique: true
     t.index ["user_id"], name: "index_posts_on_user_id"
     t.index ["visibility"], name: "index_posts_on_visibility"
   end

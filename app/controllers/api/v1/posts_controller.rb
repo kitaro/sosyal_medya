@@ -78,7 +78,7 @@ module Api
 
       # GET /api/v1/posts/:id
       def show
-        @post = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile).find(params[:id])
+        @post = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile).find_by_short_code_or_id!(params[:id])
 
         unless @post.visible_to?(current_user)
           render json: { error: "Post not accessible" }, status: :forbidden
@@ -136,7 +136,7 @@ module Api
 
       # PATCH /api/v1/posts/:id
       def update
-        @post = Post.find(params[:id])
+        @post = Post.find_by_short_code_or_id!(params[:id])
         authorize @post
 
         ActiveRecord::Base.transaction do
@@ -167,7 +167,7 @@ module Api
 
       # DELETE /api/v1/posts/:id
       def destroy
-        @post = Post.find(params[:id])
+        @post = Post.find_by_short_code_or_id!(params[:id])
         authorize @post
 
         @post.destroy

@@ -3,7 +3,7 @@ module Api
     class LikesController < ApplicationController
       # POST /api/v1/posts/:id/like
       def create
-        @post = Post.find(params[:id])
+        @post = Post.find_by_short_code_or_id!(params[:id])
         @like = current_user.likes.build(post: @post)
 
         if @like.save
@@ -22,7 +22,7 @@ module Api
 
       # DELETE /api/v1/posts/:id/like
       def destroy
-        @post = Post.find(params[:id])
+        @post = Post.find_by_short_code_or_id!(params[:id])
         @like = current_user.likes.find_by!(post: @post)
 
         @like.destroy

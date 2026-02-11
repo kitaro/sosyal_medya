@@ -36,7 +36,7 @@ module Api
 
       # POST /api/v1/posts/:id/bookmark
       def create
-        @post = Post.find(params[:id])
+        @post = Post.find_by_short_code_or_id!(params[:id])
         @bookmark = current_user.bookmarks.build(
           post: @post,
           collection_name: params[:collection_name],
@@ -52,7 +52,7 @@ module Api
 
       # DELETE /api/v1/posts/:id/bookmark
       def unbookmark
-        @post = Post.find(params[:id])
+        @post = Post.find_by_short_code_or_id!(params[:id])
         @bookmark = current_user.bookmarks.find_by!(post: @post)
         @bookmark.destroy
 

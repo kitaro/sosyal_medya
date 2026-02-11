@@ -3,7 +3,7 @@ module Api
     class CommentsController < ApplicationController
       # GET /api/v1/posts/:post_id/comments
       def index
-        @post = Post.find(params[:post_id])
+        @post = Post.find_by_short_code_or_id!(params[:post_id])
         @comments = @post.comments
                         .includes(user: :user_profile)
                         .recent
@@ -18,7 +18,7 @@ module Api
 
       # POST /api/v1/posts/:post_id/comments
       def create
-        @post = Post.find(params[:post_id])
+        @post = Post.find_by_short_code_or_id!(params[:post_id])
         @comment = current_user.comments.build(comment_params.merge(post: @post))
 
         if @comment.save

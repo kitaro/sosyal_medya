@@ -120,7 +120,7 @@ module Api
 
       # GET /api/v1/users/:id/followers
       def followers
-        @user = User.find(params[:id])
+        @user = User.find_by_username_or_id!(params[:id])
         @followers = @user.followers
                           .where(followships: { status: "accepted" })
                           .includes(:user_profile)
@@ -136,7 +136,7 @@ module Api
 
       # GET /api/v1/users/:id/following
       def following
-        @user = User.find(params[:id])
+        @user = User.find_by_username_or_id!(params[:id])
         @following = @user.following
                           .where(followships: { status: "accepted" })
                           .includes(:user_profile)
@@ -251,7 +251,7 @@ module Api
       end
 
       def set_user
-        @user = User.includes(:user_profile, :user_stat).find(params[:id])
+        @user = User.includes(:user_profile, :user_stat).find_by_username_or_id!(params[:id])
       end
 
       def user_params
