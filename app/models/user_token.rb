@@ -2,7 +2,7 @@ class UserToken < ApplicationRecord
   belongs_to :user
 
   validates :token, presence: true, uniqueness: true
-  validates :token_type, presence: true, inclusion: { in: %w[email_verification password_reset 2fa_backup] }
+  validates :token_type, presence: true, inclusion: { in: %w[email_verification password_reset email_change 2fa_backup] }
 
   scope :active, -> { where('expires_at > ? AND used_at IS NULL', Time.current) }
   scope :expired, -> { where('expires_at <= ?', Time.current) }
@@ -60,6 +60,21 @@ class UserToken < ApplicationRecord
       created_ip_address: ip_address,
       created_country: country
     )
+  end
+
+  # Create email change token (returns [record, raw_token])
+  def self.create_email_change!(user, new_email:, ip_address:, country: nil)
+    raw_token = generate_token
+    record = create!(
+      user: user,
+      token: hash_token(raw_token),
+      token_type: 'email_change',
+      expires_at: 24.hours.from_now,
+      created_ip_address: ip_address,
+      created_country: country,
+      metadata: { pending_email: new_email }
+    )
+    [record, raw_token]
   end
 
   # Create password reset token (returns [record, raw_token])

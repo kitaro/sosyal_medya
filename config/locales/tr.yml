@@ -15,6 +15,15 @@ tr:
     resent: "Doğrulama e-postası gönderildi. Lütfen gelen kutunuzu kontrol edin."
     cooldown: "Lütfen tekrar göndermek için birkaç dakika bekleyin."
     user_created: "Hesap oluşturuldu. Doğrulama için e-postanızı kontrol edin."
+  account:
+    invalid_password: "Geçersiz şifre"
+    invalid_email: "Geçersiz e-posta formatı"
+    same_email: "Bu zaten mevcut e-posta adresiniz"
+    email_taken: "Bu e-posta adresi zaten kullanılıyor"
+    email_change_cooldown: "E-posta değişikliği talebini 24 saatte bir yapabilirsiniz"
+    email_change_sent: "Yeni e-posta adresinize doğrulama bağlantısı gönderildi"
+    email_changed: "E-posta adresi başarıyla değiştirildi"
+    preferences_updated: "Tercihler başarıyla güncellendi"
   activerecord:
     attributes:
       user:

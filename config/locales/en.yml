@@ -15,6 +15,15 @@ en:
     resent: "Verification email sent. Please check your inbox."
     cooldown: "Please wait a few minutes before requesting again."
     user_created: "User created successfully. Please check your email for verification."
+  account:
+    invalid_password: "Invalid password"
+    invalid_email: "Invalid email format"
+    same_email: "This is already your current email"
+    email_taken: "This email is already in use"
+    email_change_cooldown: "You can only request an email change once every 24 hours"
+    email_change_sent: "A verification link has been sent to your new email address"
+    email_changed: "Email changed successfully"
+    preferences_updated: "Preferences updated successfully"
   activerecord:
     attributes:
       user:

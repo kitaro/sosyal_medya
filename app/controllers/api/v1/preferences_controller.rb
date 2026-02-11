@@ -10,7 +10,7 @@ module Api
       def update
         if current_user.preference.update(preference_params)
           render json: {
-            message: 'Preferences updated successfully',
+            message: I18n.t('account.preferences_updated'),
             preferences: current_user.preference
           }
         else
