@@ -16,7 +16,7 @@ class Post < ApplicationRecord
 
   scope :visible_to_public, -> { where(visibility: 'public') }
   scope :recent, -> { order(created_at: :desc) }
-  scope :feed_includes, -> { includes(:primary_category, :post_images, :post_media, user: :user_profile) }
+  scope :feed_includes, -> { includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile) }
   # ağırlık sistemi
   scope :engagement_score, -> {
     order(Arel.sql(

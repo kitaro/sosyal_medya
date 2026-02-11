@@ -21,6 +21,7 @@ module PostSerializer
 
     if include_category && post.primary_category
       data[:primary_category] = serialize_category_compact(post.primary_category)
+      data[:categories] = post.categories.map { |c| serialize_category_compact(c) }
     end
 
     if include_media
@@ -54,7 +55,7 @@ module PostSerializer
     end
 
     if include_all_categories
-      data[:categories] = post.categories.map { |c| { id: c.id, name: c.name } }
+      data[:categories] = post.categories.map { |c| serialize_category_compact(c) }
     end
 
     if preview_comments_map
@@ -95,6 +96,7 @@ module PostSerializer
       current_user_repost_id: reposted_ids[post.id],
       images: post.post_images.map { |img| { url: img.image_url } },
       primary_category: post.primary_category ? serialize_category_compact(post.primary_category) : nil,
+      categories: post.categories.map { |c| serialize_category_compact(c) },
       feed_item_key: row['repost_user_id'].present? ? "repost-#{row['repost_user_id']}-#{post.id}" : "post-#{post.id}"
     }
 
@@ -126,7 +128,7 @@ module PostSerializer
   # Feed row'larından post'ları toplu yükle
   def load_posts_from_feed_rows(feed_rows)
     post_ids = feed_rows.map { |r| r['post_id'] }.uniq
-    posts_map = Post.includes(:primary_category, :post_images, :post_media, user: :user_profile)
+    posts_map = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
                     .where(id: post_ids)
                     .index_by(&:id)
     [post_ids, posts_map]
