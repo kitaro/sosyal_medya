@@ -50,7 +50,7 @@ module Api
 
       # GET /api/v1/categories/:id
       def show
-        @category = Category.includes(:user).find(params[:id])
+        @category = Category.includes(:user).find_by_slug_or_id!(params[:id])
 
         if @category.user_category? && !@category.is_public && current_user&.id != @category.user_id
           render json: { error: "Category not accessible" }, status: :forbidden
@@ -100,7 +100,7 @@ module Api
 
       # GET /api/v1/categories/:id/posts
       def posts
-        @category = Category.find(params[:id])
+        @category = Category.find_by_slug_or_id!(params[:id])
 
         # Gizli kategoriye sadece sahibi erişebilir
         if @category.user_category? && !@category.is_public && current_user&.id != @category.user_id
@@ -108,8 +108,13 @@ module Api
           return
         end
 
-        base = @category.system_category? ? @category.posts : @category.categorized_posts
-        @posts = base.includes(:post_images, :post_media, user: :user_profile)
+        base = if @category.system_category?
+                 @category.posts
+               else
+                 Post.where(primary_category_id: @category.id)
+                     .or(Post.where(id: PostCategory.where(category_id: @category.id).select(:post_id)))
+               end
+        @posts = base.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
                      .recent
 
         if params[:user_id].present?
@@ -125,7 +130,15 @@ module Api
             end
           end
         else
-          @posts = @posts.visible_to_public
+          if current_user
+            following_ids = Followship.where(follower_id: current_user.id, status: 'accepted').select(:followed_id)
+            @posts = @posts.where(
+              "posts.visibility = 'public' OR posts.user_id = ? OR (posts.visibility = 'followers' AND posts.user_id IN (?))",
+              current_user.id, following_ids
+            )
+          else
+            @posts = @posts.visible_to_public
+          end
         end
         @posts = @posts.page(params[:page]).per(20)
 

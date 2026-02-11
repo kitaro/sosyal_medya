@@ -31,6 +31,14 @@ class Category < ApplicationRecord
     !system_category?
   end
 
+  def self.find_by_slug_or_id!(param)
+    if param.to_s.match?(/\A\d+\z/)
+      find(param)
+    else
+      where("LOWER(slug) = LOWER(?)", param).first!
+    end
+  end
+
   private
 
   def reassign_posts_to_default

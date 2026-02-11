@@ -28,11 +28,12 @@ module CategorySerializer
     data
   end
 
-  # Compact for embedding in posts: {id, name, color}
+  # Compact for embedding in posts: {id, name, slug, color}
   def serialize_category_compact(category)
     {
       id: category.id,
       name: category.name,
+      slug: category.slug,
       color: category.color
     }
   end

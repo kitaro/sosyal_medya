@@ -21,7 +21,7 @@ module PostSerializer
 
     if include_category && post.primary_category
       data[:primary_category] = serialize_category_compact(post.primary_category)
-      data[:categories] = post.categories.map { |c| serialize_category_compact(c) }
+      data[:categories] = post.categories.select { |c| c.user_id.nil? || c.is_public }.map { |c| serialize_category_compact(c) }
     end
 
     if include_media
@@ -55,7 +55,7 @@ module PostSerializer
     end
 
     if include_all_categories
-      data[:categories] = post.categories.map { |c| serialize_category_compact(c) }
+      data[:categories] = post.categories.select { |c| c.user_id.nil? || c.is_public }.map { |c| serialize_category_compact(c) }
     end
 
     if preview_comments_map
@@ -96,7 +96,7 @@ module PostSerializer
       current_user_repost_id: reposted_ids[post.id],
       images: post.post_images.map { |img| { url: img.image_url } },
       primary_category: post.primary_category ? serialize_category_compact(post.primary_category) : nil,
-      categories: post.categories.map { |c| serialize_category_compact(c) },
+      categories: post.categories.select { |c| c.user_id.nil? || c.is_public }.map { |c| serialize_category_compact(c) },
       feed_item_key: row['repost_user_id'].present? ? "repost-#{row['repost_user_id']}-#{post.id}" : "post-#{post.id}"
     }
 
