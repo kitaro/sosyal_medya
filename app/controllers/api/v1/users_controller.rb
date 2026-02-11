@@ -124,6 +124,7 @@ module Api
         @followers = @user.followers
                           .where(followships: { status: "accepted" })
                           .includes(:user_profile)
+                          .order("followships.created_at DESC")
                           .page(params[:page])
                           .per(20)
 
@@ -140,6 +141,7 @@ module Api
         @following = @user.following
                           .where(followships: { status: "accepted" })
                           .includes(:user_profile)
+                          .order("followships.created_at DESC")
                           .page(params[:page])
                           .per(20)
 
