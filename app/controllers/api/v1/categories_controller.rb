@@ -42,7 +42,7 @@ module Api
 
       # GET /api/v1/categories/:id
       def show
-        @category = Category.find(params[:id])
+        @category = Category.includes(:user).find(params[:id])
 
         render json: { category: serialize_category(@category, detailed: true) }
       end

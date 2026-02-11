@@ -4,7 +4,8 @@ class Category < ApplicationRecord
   has_many :posts, foreign_key: 'primary_category_id'
   has_many :post_categories, dependent: :destroy
 
-  validates :name, presence: true, length: { maximum: 50 }
+  validates :name, presence: true, length: { maximum: 50 },
+                   uniqueness: { scope: :user_id, case_sensitive: false, message: "already exists" }
   validates :slug, presence: true, length: { maximum: 100 }, uniqueness: { case_sensitive: false }, format: { with: /\A[a-zA-Z0-9_-]+\z/, message: "only allows letters, numbers, hyphens, and underscores" }
   validates :color, format: { with: /\A#[0-9A-Fa-f]{6}\z/, message: "must be a valid hex color" }, allow_blank: true
 
@@ -19,6 +20,7 @@ class Category < ApplicationRecord
   scope :system_default, -> { where(user_id: nil).order(created_at: :asc) }
 
   before_validation :generate_slug, if: -> { slug.blank? }
+  before_destroy :reassign_posts_to_default
 
   def system_category?
     user_id.nil?
@@ -30,10 +32,22 @@ class Category < ApplicationRecord
 
   private
 
+  def reassign_posts_to_default
+    return if posts.empty?
+
+    default = Category.system_default.where.not(id: id).first ||
+              Category.create!(name: "Genel", is_public: true)
+
+    posts.update_all(primary_category_id: default.id)
+    Category.reset_counters(default.id, :posts)
+  end
+
   def generate_slug
     loop do
       self.slug = SecureRandom.alphanumeric(8)
       break unless Category.where(slug: slug).where.not(id: id).exists?
     end
+  rescue ActiveRecord::RecordNotUnique
+    retry
   end
 end

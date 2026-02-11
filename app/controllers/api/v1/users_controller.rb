@@ -39,7 +39,7 @@ module Api
           stats['bookmarks_received_count'] = Bookmark.where(post_id: @user.posts.select(:id)).count
         end
 
-        posted_category_ids = @user.posts.select(:primary_category_id).distinct
+        posted_category_ids = @user.posts.distinct.pluck(:primary_category_id).compact
         user_categories = Category.where(id: posted_category_ids)
                                   .or(Category.where(user_id: @user.id))
                                   .order(posts_count: :desc)
