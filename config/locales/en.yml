@@ -23,6 +23,10 @@ en:
     email_change_cooldown: "You can only request an email change once every 24 hours"
     email_change_sent: "A verification link has been sent to your new email address"
     email_changed: "Email changed successfully"
+    password_required: "New password is required"
+    same_password: "New password must be different from the current password"
+    passwords_not_match: "Passwords do not match"
+    password_changed: "Password changed successfully"
     preferences_updated: "Preferences updated successfully"
   activerecord:
     attributes:

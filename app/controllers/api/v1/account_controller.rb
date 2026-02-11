@@ -72,6 +72,47 @@ module Api
         }
       end
 
+      # POST /api/v1/account/change_password
+      #
+      # Authenticated kullanıcı için şifre değiştirme.
+      # Mevcut şifre doğrulaması gerekir.
+      def change_password
+        current_password = params[:current_password]
+        new_password = params[:new_password]
+        new_password_confirmation = params[:new_password_confirmation]
+
+        # Mevcut şifre doğrulama
+        unless current_user.authenticate(current_password)
+          render json: { error: I18n.t('account.invalid_password') }, status: :unauthorized
+          return
+        end
+
+        # Yeni şifre boş mu
+        if new_password.blank?
+          render json: { error: I18n.t('account.password_required') }, status: :unprocessable_entity
+          return
+        end
+
+        # Yeni şifre ile eski şifre aynı mı
+        if current_user.authenticate(new_password)
+          render json: { error: I18n.t('account.same_password') }, status: :unprocessable_entity
+          return
+        end
+
+        # Şifrelerin eşleşme kontrolü
+        unless new_password == new_password_confirmation
+          render json: { error: I18n.t('account.passwords_not_match') }, status: :unprocessable_entity
+          return
+        end
+
+        # Şifreyi güncelle (model validation'lar format/uzunluk kontrol eder)
+        if current_user.update(password: new_password, password_confirmation: new_password_confirmation)
+          render json: { message: I18n.t('account.password_changed') }
+        else
+          render json: { error: current_user.errors.full_messages.join(', ') }, status: :unprocessable_entity
+        end
+      end
+
       # POST /api/v1/account/confirm_email_change
       #
       # Yeni e-posta doğrulama token'ı ile e-postayı günceller.

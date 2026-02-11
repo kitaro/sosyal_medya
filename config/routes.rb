@@ -21,9 +21,10 @@ Rails.application.routes.draw do
       post 'forgot_password', to: 'passwords#forgot'
       post 'reset_password', to: 'passwords#reset'
 
-      # Account (email change)
+      # Account
       post 'account/change_email', to: 'account#change_email'
       post 'account/confirm_email_change', to: 'account#confirm_email_change'
+      post 'account/change_password', to: 'account#change_password'
 
       # Users
       resources :users, only: [:show, :update] do

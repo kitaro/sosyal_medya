@@ -23,6 +23,10 @@ tr:
     email_change_cooldown: "E-posta değişikliği talebini 24 saatte bir yapabilirsiniz"
     email_change_sent: "Yeni e-posta adresinize doğrulama bağlantısı gönderildi"
     email_changed: "E-posta adresi başarıyla değiştirildi"
+    password_required: "Yeni şifre zorunludur"
+    same_password: "Yeni şifre mevcut şifrenizden farklı olmalıdır"
+    passwords_not_match: "Şifreler eşleşmiyor"
+    password_changed: "Şifre başarıyla değiştirildi"
     preferences_updated: "Tercihler başarıyla güncellendi"
   activerecord:
     attributes:
