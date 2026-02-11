@@ -103,6 +103,14 @@ module PostSerializer
       data[:reposted_by_id] = row['repost_user_id'].to_i
       data[:reposted_at] = row['feed_time']
       data[:repost_comment] = row['repost_comment'] if row['repost_comment'].present?
+
+      # Repost edilen post, current_user tarafından görüntülenemiyorsa içeriği gizle
+      unless post.visible_to?(current_user)
+        data[:restricted] = true
+        data[:restriction_reason] = post.visibility
+        data[:content] = nil
+        data[:images] = []
+      end
     end
 
     if preview_comments_map
