@@ -90,13 +90,35 @@ module Api
         @category = Category.find(params[:id])
         @posts = @category.posts
                          .includes(:post_images, :post_media, user: :user_profile)
-                         .visible_to_public
                          .recent
-        @posts = @posts.where(user_id: User.find_by_username_or_id!(params[:user_id]).id) if params[:user_id].present?
+
+        if params[:user_id].present?
+          target_user = User.find_by_username_or_id!(params[:user_id])
+          @posts = @posts.where(user_id: target_user.id)
+
+          # Kendi postlarını görüntülüyorsa tümünü göster, değilse visibility filtrele
+          unless current_user&.id == target_user.id
+            if current_user && Followship.where(follower_id: current_user.id, followed_id: target_user.id, status: 'accepted').exists?
+              @posts = @posts.where(visibility: %w[public followers])
+            else
+              @posts = @posts.visible_to_public
+            end
+          end
+        else
+          @posts = @posts.visible_to_public
+        end
         @posts = @posts.page(params[:page]).per(20)
 
         render json: {
-          posts: @posts.map { |p| serialize_post(p) },
+          posts: @posts.map { |p|
+            serialize_post(p,
+              include_visibility: true,
+              include_reposts_count: true,
+              include_category: true,
+              include_media: true,
+              include_current_user_state: true
+            )
+          },
           meta: pagination_meta(@posts)
         }
       end

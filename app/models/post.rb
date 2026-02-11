@@ -1,6 +1,6 @@
 class Post < ApplicationRecord
   belongs_to :user
-  belongs_to :primary_category, class_name: 'Category'
+  belongs_to :primary_category, class_name: 'Category', counter_cache: :posts_count
 
   has_many :post_categories, dependent: :destroy
   has_many :categories, through: :post_categories
