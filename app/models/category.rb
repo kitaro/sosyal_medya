@@ -3,6 +3,7 @@ class Category < ApplicationRecord
 
   has_many :posts, foreign_key: 'primary_category_id'
   has_many :post_categories, dependent: :destroy
+  has_many :categorized_posts, through: :post_categories, source: :post
 
   validates :name, presence: true, length: { maximum: 50 },
                    uniqueness: { scope: :user_id, case_sensitive: false, message: "already exists" }

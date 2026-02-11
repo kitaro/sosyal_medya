@@ -13,10 +13,11 @@ module CategorySerializer
       system_category: category.system_category?
     }
 
+    data[:is_public] = category.is_public if category.user_category?
+
     if detailed
       data[:description] = category.description
       if category.user_category?
-        data[:is_public] = category.is_public
         data[:creator] = {
           id: category.user&.id,
           username: category.user&.username

@@ -93,6 +93,7 @@ Rails.application.routes.draw do
         collection do
           get 'system'
           get 'user_created'
+          get 'my'
         end
       end
 

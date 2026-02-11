@@ -119,12 +119,8 @@ class Post < ApplicationRecord
   def ensure_primary_category
     return if primary_category_id.present?
 
-    # 1️⃣ kullanıcıya ait kategori varsa onu kullan
     category =
-      user.categories.first ||
-      # 2️⃣ yoksa sistem default
       Category.system_default.first ||
-      # 3️⃣ o da yoksa oluştur
       Category.create!(
         name: "Genel",
         slug: "genel-#{SecureRandom.hex(4)}",

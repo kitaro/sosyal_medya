@@ -107,6 +107,7 @@ module Api
             include_category: true,
             include_media: true,
             detailed_media: true,
+            include_all_categories: true,
             include_current_user_state: true
           )
         }, status: :created
@@ -128,6 +129,13 @@ module Api
               @post.post_images.create!(image_url: image[:url], position: image[:position] || index)
             end
           end
+
+          if params.key?(:category_ids)
+            @post.post_categories.destroy_all
+            Array(params[:category_ids]).each do |category_id|
+              @post.post_categories.create!(category_id: category_id)
+            end
+          end
         end
 
         @post.reload
@@ -138,6 +146,7 @@ module Api
             include_category: true,
             include_media: true,
             detailed_media: true,
+            include_all_categories: true,
             include_current_user_state: true
           )
         }

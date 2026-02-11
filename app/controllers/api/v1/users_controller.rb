@@ -45,6 +45,11 @@ module Api
                                   .or(Category.where(user_id: @user.id))
                                   .order(posts_count: :desc)
 
+        # Başka kullanıcının profilinde gizli kategorileri filtrele
+        unless current_user&.id == @user.id
+          user_categories = user_categories.where("is_public = ? OR user_id IS NULL", true)
+        end
+
         response = {
           user: serialize_user_full(@user),
           profile: @user.profile,

@@ -25,6 +25,14 @@ module Api
         }
       end
 
+      # GET /api/v1/categories/my — current user'ın post atabileceği kategoriler
+      def my
+        render json: {
+          system_categories: Category.system.order(:name).map { |c| serialize_category(c) },
+          user_categories: current_user.categories.order(posts_count: :desc).map { |c| serialize_category(c) }
+        }
+      end
+
       # GET /api/v1/categories/user_created
       def user_created
         @categories = if current_user
@@ -43,6 +51,11 @@ module Api
       # GET /api/v1/categories/:id
       def show
         @category = Category.includes(:user).find(params[:id])
+
+        if @category.user_category? && !@category.is_public && current_user&.id != @category.user_id
+          render json: { error: "Category not accessible" }, status: :forbidden
+          return
+        end
 
         render json: { category: serialize_category(@category, detailed: true) }
       end
@@ -88,9 +101,16 @@ module Api
       # GET /api/v1/categories/:id/posts
       def posts
         @category = Category.find(params[:id])
-        @posts = @category.posts
-                         .includes(:post_images, :post_media, user: :user_profile)
-                         .recent
+
+        # Gizli kategoriye sadece sahibi erişebilir
+        if @category.user_category? && !@category.is_public && current_user&.id != @category.user_id
+          render json: { error: "Category not accessible" }, status: :forbidden
+          return
+        end
+
+        base = @category.system_category? ? @category.posts : @category.categorized_posts
+        @posts = base.includes(:post_images, :post_media, user: :user_profile)
+                     .recent
 
         if params[:user_id].present?
           target_user = User.find_by_username_or_id!(params[:user_id])
