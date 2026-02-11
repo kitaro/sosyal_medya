@@ -133,13 +133,14 @@ module Api
           return render json: {
             user: serialize_user_full(@user),
             profile: @user.profile,
+            username_change_info: @user.username_change_info,
             message: "Username changed successfully"
           }
         end
 
         # Profil guncelleme
         if @user.profile.update(profile_params)
-          render json: { user: serialize_user_full(@user), profile: @user.profile }
+          render json: { user: serialize_user_full(@user), profile: @user.profile, username_change_info: @user.username_change_info }
         else
           render json: { errors: @user.profile.errors.full_messages }, status: :unprocessable_entity
         end

@@ -1,27 +1,27 @@
 class Api::V1::PostEventsController < ApplicationController
   before_action :authenticate_user!
 
-  def create
+  ALLOWED_EVENT_TYPES = %w[view read impression scroll_past].freeze
 
-    Rails.logger.info "🔥 POST EVENT GELDİ"
-  Rails.logger.info params.inspect
-  
+  def create
     events = params.require(:events)
 
-    # Strong params + payload limiti. Bir kullanıcı 100.000 event gönderirse DB’yi öldürür. 50 yeterli
     return head :bad_request if events.size > 50
 
-    rows = events.map do |e|
+    rows = events.filter_map do |e|
+      next unless e[:post_id].to_i > 0
+      next unless ALLOWED_EVENT_TYPES.include?(e[:event_type])
+
       {
         user_id: current_user.id,
-        post_id: e[:post_id],
+        post_id: e[:post_id].to_i,
         event_type: e[:event_type],
-        duration_ms: e[:duration_ms],
+        duration_ms: [e[:duration_ms].to_i, 0].max,
         created_at: Time.current
       }
     end
 
-    PostEvent.insert_all(rows)
+    PostEvent.insert_all(rows) if rows.any?
 
     head :ok
   end

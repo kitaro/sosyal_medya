@@ -65,6 +65,28 @@ Rack::Attack.throttle("follow/ip", limit: 20, period: 1.minute) do |req|
 end
 
 # ------------------------------------------------
+# Şifre sıfırlama: 3 / saat / IP
+# ------------------------------------------------
+Rack::Attack.throttle("forgot_password/ip", limit: 3, period: 1.hour) do |req|
+  req.ip if req.path == "/api/v1/forgot_password" && req.post?
+end
+
+Rack::Attack.throttle("reset_password/ip", limit: 5, period: 1.hour) do |req|
+  req.ip if req.path == "/api/v1/reset_password" && req.post?
+end
+
+# ------------------------------------------------
+# Hesap güvenliği: 5 / saat / IP
+# ------------------------------------------------
+Rack::Attack.throttle("change_email/ip", limit: 5, period: 1.hour) do |req|
+  req.ip if req.path == "/api/v1/account/change_email" && req.post?
+end
+
+Rack::Attack.throttle("change_password/ip", limit: 5, period: 1.hour) do |req|
+  req.ip if req.path == "/api/v1/account/change_password" && req.post?
+end
+
+# ------------------------------------------------
 # Doğrulama e-postası tekrar gönderme: 5 / saat / IP
 # ------------------------------------------------
 Rack::Attack.throttle("resend_verification/ip", limit: 5, period: 1.hour) do |req|
