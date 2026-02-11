@@ -43,11 +43,11 @@ class Category < ApplicationRecord
   end
 
   def generate_slug
-    loop do
-      self.slug = SecureRandom.alphanumeric(8)
-      break unless Category.where(slug: slug).where.not(id: id).exists?
+    length = 8
+    10.times do
+      self.slug = SecureRandom.alphanumeric(length)
+      return unless Category.where("LOWER(slug) = LOWER(?)", slug).where.not(id: id).exists?
     end
-  rescue ActiveRecord::RecordNotUnique
-    retry
+    self.slug = SecureRandom.alphanumeric(length + 4)
   end
 end

@@ -60,7 +60,7 @@ class Post < ApplicationRecord
     if param.to_s.match?(/\A\d+\z/)
       find(param)
     else
-      find_by!(short_code: param)
+      where("LOWER(short_code) = LOWER(?)", param).first!
     end
   end
 
@@ -103,10 +103,12 @@ class Post < ApplicationRecord
   end
 
   def assign_short_code
-    loop do
-      self.short_code = SecureRandom.alphanumeric(8)
-      break unless Post.exists?(short_code: short_code)
+    length = 8
+    10.times do
+      self.short_code = SecureRandom.alphanumeric(length)
+      return unless Post.where("LOWER(short_code) = LOWER(?)", short_code).exists?
     end
+    self.short_code = SecureRandom.alphanumeric(length + 4)
   end
 
   def set_default_visibility
