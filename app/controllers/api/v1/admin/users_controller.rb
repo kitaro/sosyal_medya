@@ -164,19 +164,16 @@ module Api
         end
 
         def user_activity(user)
+          stat = user.stat
           {
-            total_posts: user.posts.count,
+            total_posts: stat.posts_count,
             total_comments: user.comments.count,
             total_likes_given: user.likes.count,
-            total_likes_received: user.stat.likes_received_count,
-            total_reposts: user.reposts.count
+            total_likes_received: stat.likes_received_count,
+            total_reposts: stat.reposts_received_count
           }
         end
 
-        def log_admin_action(action, target)
-          Rails.logger.info "[ADMIN] #{current_user.username} performed #{action} on user #{target.username}"
-          # Optionally: Store in admin_logs table
-        end
       end
     end
   end

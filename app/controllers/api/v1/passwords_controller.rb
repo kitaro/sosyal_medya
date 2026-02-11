@@ -18,14 +18,9 @@ module Api
         @user.user_tokens.where(token_type: 'password_reset', used_at: nil).update_all(used_at: Time.current)
 
         # Create new token - plain text kullanıcıya gönderilecek, hash DB'de saklanacak
-        raw_token = UserToken.generate_token
-        token = UserToken.create!(
-          user: @user,
-          token: UserToken.hash_token(raw_token),
-          token_type: 'password_reset',
-          expires_at: 1.hour.from_now,
-          created_ip_address: request.remote_ip,
-          created_country: get_country_from_ip(request.remote_ip)
+        token, raw_token = UserToken.create_password_reset!(@user,
+          ip_address: request.remote_ip,
+          country: get_country_from_ip(request.remote_ip)
         )
 
         # Send password reset email with raw_token

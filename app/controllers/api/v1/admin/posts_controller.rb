@@ -22,7 +22,7 @@ module Api
 
         # GET /api/v1/admin/posts/:id
         def show
-          @post = Post.includes(:user, :primary_category, :categories, :post_images, :post_media).find(params[:id])
+          @post = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_stat).find(params[:id])
 
           render json: {
             post: admin_post_json(@post, detailed: true),
@@ -100,21 +100,23 @@ module Api
 
         def post_engagement(post)
           {
-            total_likes: post.likes.count,
-            total_comments: post.comments.count,
-            total_reposts: post.reposts.count,
-            total_bookmarks: post.bookmarks.count,
+            total_likes: post.likes_count,
+            total_comments: post.comments_count,
+            total_reposts: post.reposts_count,
+            total_bookmarks: post.bookmarks.size,
             engagement_rate: calculate_engagement_rate(post)
           }
         end
 
         def post_metadata(post)
+          images = post.post_images
+          media = post.post_media
           {
-            has_images: post.post_images.any?,
-            images_count: post.post_images.count,
-            has_media: post.post_media.any?,
-            media_count: post.post_media.count,
-            total_categories: post.categories.count + 1 # +1 for primary category
+            has_images: images.any?,
+            images_count: images.size,
+            has_media: media.any?,
+            media_count: media.size,
+            total_categories: post.categories.size + 1
           }
         end
 
@@ -125,9 +127,6 @@ module Api
           (total_engagement.to_f / [post.user.stat.followers_count, 1].max * 100).round(2)
         end
 
-        def log_admin_action(action, target)
-          Rails.logger.info "[ADMIN] #{current_user.username} performed #{action} on post #{target.id}"
-        end
       end
     end
   end

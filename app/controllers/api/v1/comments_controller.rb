@@ -11,7 +11,7 @@ module Api
                         .per(20)
 
         render json: {
-          comments: @comments.map { |comment| comment_json(comment) },
+          comments: @comments.map { |comment| serialize_comment_mini(comment) },
           meta: pagination_meta(@comments)
         }
       end
@@ -60,18 +60,6 @@ module Api
 
       def comment_params
         params.require(:comment).permit(:content)
-      end
-
-      def comment_json(comment)
-        data = {
-          id: comment.id,
-          content: comment.content,
-          created_at: comment.created_at,
-          user: serialize_user_mini(comment.user)
-        }
-        data[:is_owner] = (current_user&.id == comment.user_id) if current_user
-        data[:is_edited] = comment.updated_at > comment.created_at + 1.second
-        data
       end
     end
   end

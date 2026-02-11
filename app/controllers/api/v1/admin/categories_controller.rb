@@ -79,9 +79,6 @@ module Api
           }
         end
 
-        def log_admin_action(action, target)
-          Rails.logger.info "[ADMIN] #{current_user.username} performed #{action} on category #{target.name}"
-        end
       end
     end
   end

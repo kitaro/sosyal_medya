@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_11_200002) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_11_200003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -68,6 +68,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_11_200002) do
     t.string "slug", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id"
+    t.index "lower((slug)::text)", name: "index_categories_on_lower_slug", unique: true
     t.index ["name", "user_id"], name: "index_categories_on_name_and_user_id", unique: true, where: "(user_id IS NOT NULL)"
     t.index ["name"], name: "index_categories_on_name", unique: true, where: "(user_id IS NULL)"
     t.index ["slug"], name: "index_categories_on_slug"
@@ -181,10 +182,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_11_200002) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.string "visibility", default: "public", null: false
+    t.index "lower((short_code)::text)", name: "index_posts_on_lower_short_code", unique: true
     t.index ["created_at"], name: "index_posts_on_created_at"
     t.index ["primary_category_id"], name: "index_posts_on_primary_category_id"
     t.index ["short_code"], name: "index_posts_on_short_code", unique: true
     t.index ["user_id"], name: "index_posts_on_user_id"
+    t.index ["visibility", "created_at"], name: "index_posts_on_visibility_and_created_at", order: { created_at: :desc }
     t.index ["visibility"], name: "index_posts_on_visibility"
   end
 
@@ -322,6 +325,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_11_200002) do
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.string "username", null: false
+    t.index "lower((username)::text)", name: "index_users_on_lower_username", unique: true
     t.index ["account_status"], name: "index_users_on_account_status"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["is_admin"], name: "index_users_on_is_admin"

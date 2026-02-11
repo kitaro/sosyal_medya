@@ -25,9 +25,11 @@ module Api
         private
 
         def dashboard_overview
+          user_status_counts = User.group(:account_status).count
+          total_users = user_status_counts.values.sum
           {
-            total_users: User.count,
-            active_users: User.active.count,
+            total_users: total_users,
+            active_users: user_status_counts['active'] || 0,
             verified_users: User.verified.count,
             total_posts: Post.count,
             total_comments: Comment.count,
@@ -56,35 +58,43 @@ module Api
         end
 
         def user_stats
+          status_counts = User.group(:account_status).count
+          verified_counts = User.group(:email_verified).count
+          total = status_counts.values.sum
           {
-            total: User.count,
-            active: User.active.count,
-            suspended: User.where(account_status: 'suspended').count,
-            deleted: User.where(account_status: 'deleted').count,
-            verified: User.verified.count,
-            unverified: User.unverified.count
+            total: total,
+            active: status_counts['active'] || 0,
+            suspended: status_counts['suspended'] || 0,
+            deleted: status_counts['deleted'] || 0,
+            verified: verified_counts[true] || 0,
+            unverified: verified_counts[false] || 0
           }
         end
 
         def post_stats
+          visibility_counts = Post.group(:visibility).count
+          total = visibility_counts.values.sum
           {
-            total: Post.count,
-            public: Post.where(visibility: 'public').count,
-            followers_only: Post.where(visibility: 'followers').count,
-            private: Post.where(visibility: 'private').count,
+            total: total,
+            public: visibility_counts['public'] || 0,
+            followers_only: visibility_counts['followers'] || 0,
+            private: visibility_counts['private'] || 0,
             with_images: Post.joins(:post_images).distinct.count,
             with_media: Post.joins(:post_media).distinct.count
           }
         end
 
         def engagement_stats
+          total_posts = Post.count
+          likes_count = Like.count
+          comments_count = Comment.count
           {
-            total_likes: Like.count,
-            total_comments: Comment.count,
+            total_likes: likes_count,
+            total_comments: comments_count,
             total_reposts: Repost.count,
             total_bookmarks: Bookmark.count,
-            avg_likes_per_post: (Like.count.to_f / Post.count).round(2),
-            avg_comments_per_post: (Comment.count.to_f / Post.count).round(2)
+            avg_likes_per_post: total_posts > 0 ? (likes_count.to_f / total_posts).round(2) : 0,
+            avg_comments_per_post: total_posts > 0 ? (comments_count.to_f / total_posts).round(2) : 0
           }
         end
 

@@ -1,12 +1,12 @@
 module Api
   module V1
     class PostsController < ApplicationController
+      include FeedQuery
       skip_before_action :authenticate_user!, only: [ :index, :show ]
 
       # GET /api/v1/posts (Feed)
       def index
-        per_page = [[(params[:per_page] || 20).to_i, 1].max, 50].min
-        page = [(params[:page] || 1).to_i, 1].max
+        page, per_page = sanitize_feed_params
 
         if current_user
           following_ids_array = Followship.where(follower_id: current_user.id, status: 'accepted').pluck(:followed_id)
@@ -15,31 +15,11 @@ module Api
           following_ids_sql = following_ids_array.empty? ? '0' : following_ids_array.map(&:to_i).join(',')
           repost_user_ids_sql = repost_user_ids.map(&:to_i).join(',')
 
-          regular_sql = <<~SQL
-            SELECT posts.id AS post_id, posts.created_at AS feed_time,
-                   NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
-                   NULL::text AS repost_comment
-            FROM posts
-            WHERE (posts.user_id = #{current_user.id.to_i}
-                   OR posts.visibility = 'public'
-                   OR (posts.visibility = 'followers' AND posts.user_id IN (#{following_ids_sql})))
-          SQL
-
-          repost_sql = <<~SQL
-            SELECT reposts.original_post_id AS post_id, reposts.created_at AS feed_time,
-                   reposts.user_id AS repost_user_id, users.username AS repost_username,
-                   reposts.comment AS repost_comment
-            FROM reposts
-            INNER JOIN users ON users.id = reposts.user_id
-            INNER JOIN posts ON posts.id = reposts.original_post_id
-            WHERE reposts.user_id IN (#{repost_user_ids_sql})
-          SQL
+          regular_sql = build_feed_regular_sql(current_user_id: current_user.id, following_ids_sql: following_ids_sql)
+          repost_sql = build_repost_sql(user_ids_sql: repost_user_ids_sql)
 
           source_sql = "(#{regular_sql}) UNION ALL (#{repost_sql})"
-          total_count = ActiveRecord::Base.connection.select_value("SELECT COUNT(*) FROM (#{source_sql}) AS feed").to_i
-
-          offset = (page - 1) * per_page
-          feed_rows = ActiveRecord::Base.connection.select_all("#{source_sql} ORDER BY feed_time DESC LIMIT #{per_page} OFFSET #{offset}").to_a
+          feed_rows, total_count = execute_feed_query(source_sql, page: page, per_page: per_page)
 
           post_ids, posts_map = load_posts_from_feed_rows(feed_rows)
           liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
@@ -58,7 +38,7 @@ module Api
           }
         else
           @posts = Post.visible_to_public
-                       .includes(:primary_category, :post_images, :post_media, user: :user_profile)
+                       .feed_includes
                        .recent
                        .page(page)
                        .per(per_page)

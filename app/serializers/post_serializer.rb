@@ -105,7 +105,7 @@ module PostSerializer
       data[:repost_comment] = row['repost_comment'] if row['repost_comment'].present?
 
       # Repost edilen post, current_user tarafından görüntülenemiyorsa içeriği gizle
-      unless post.visible_to?(current_user)
+      unless repost_visible_to_current_user?(post, following_ids)
         data[:restricted] = true
         data[:restriction_reason] = post.visibility
         data[:content] = nil
@@ -156,16 +156,28 @@ module PostSerializer
            .transform_values { |comments| comments.first(2).reverse }
   end
 
+  # N+1 olmadan repost visibility kontrolü (following_ids preloaded Set)
+  def repost_visible_to_current_user?(post, following_ids)
+    return true if current_user&.id == post.user_id
+    return true if post.visibility == 'public'
+    return false if post.visibility == 'private'
+    # followers visibility — preloaded set ile kontrol
+    following_ids&.include?(post.user_id) || false
+  end
+
+  # current_user'ın takip ettiği kullanıcı ID'lerini preload et
+  def preload_following_ids(user)
+    return Set.new unless user
+    Followship.where(follower_id: user.id, status: 'accepted').pluck(:followed_id).to_set
+  end
+
   def serialize_comment_mini(comment)
     data = {
       id: comment.id,
       content: comment.content,
       created_at: comment.created_at,
       is_edited: comment.updated_at > comment.created_at + 1.second,
-      user: {
-        id: comment.user.id,
-        username: comment.user.username
-      }
+      user: serialize_user_mini(comment.user)
     }
     data[:is_owner] = (current_user&.id == comment.user_id) if current_user
     data

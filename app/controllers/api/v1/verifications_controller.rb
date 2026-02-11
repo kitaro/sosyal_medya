@@ -74,13 +74,9 @@ module Api
         @user.user_tokens.where(token_type: 'email_verification', used_at: nil).update_all(used_at: Time.current)
 
         # Create new token
-        token = UserToken.create!(
-          user: @user,
-          token: UserToken.generate_token,
-          token_type: 'email_verification',
-          expires_at: 24.hours.from_now,
-          created_ip_address: request.remote_ip,
-          created_country: get_country_from_ip(request.remote_ip)
+        token = UserToken.create_email_verification!(@user,
+          ip_address: request.remote_ip,
+          country: get_country_from_ip(request.remote_ip)
         )
 
         # Send verification email

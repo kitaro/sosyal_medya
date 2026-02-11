@@ -49,4 +49,30 @@ class UserToken < ApplicationRecord
   def self.hash_token(token)
     Digest::SHA256.hexdigest(token)
   end
+
+  # Create email verification token for a user
+  def self.create_email_verification!(user, ip_address:, country: nil)
+    create!(
+      user: user,
+      token: generate_token,
+      token_type: 'email_verification',
+      expires_at: 24.hours.from_now,
+      created_ip_address: ip_address,
+      created_country: country
+    )
+  end
+
+  # Create password reset token (returns [record, raw_token])
+  def self.create_password_reset!(user, ip_address:, country: nil)
+    raw_token = generate_token
+    record = create!(
+      user: user,
+      token: hash_token(raw_token),
+      token_type: 'password_reset',
+      expires_at: 1.hour.from_now,
+      created_ip_address: ip_address,
+      created_country: country
+    )
+    [record, raw_token]
+  end
 end

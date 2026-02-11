@@ -2,6 +2,7 @@ module Api
   module V1
     class UsersController < ApplicationController
       include GeoLocatable
+      include FeedQuery
       skip_before_action :authenticate_user!, only: [ :create, :show, :posts ]
       before_action :set_user, only: [ :show, :update, :posts ]
 
@@ -70,13 +71,9 @@ module Api
 
         if @user.save
           # Create email verification token
-          token = UserToken.create!(
-            user: @user,
-            token: UserToken.generate_token,
-            token_type: "email_verification",
-            expires_at: 24.hours.from_now,
-            created_ip_address: request.remote_ip,
-            created_country: get_country_from_ip(request.remote_ip)
+          token = UserToken.create_email_verification!(@user,
+            ip_address: request.remote_ip,
+            country: get_country_from_ip(request.remote_ip)
           )
 
           # Send verification email
@@ -160,8 +157,7 @@ module Api
 
       # GET /api/v1/users/:id/posts
       def posts
-        per_page = [[( params[:per_page] || 20 ).to_i, 1].max, 50].min
-        page = [( params[:page] || 1 ).to_i, 1].max
+        page, per_page = sanitize_feed_params
         user_id = @user.id.to_i
 
         visibility_condition = if current_user&.id == @user.id
@@ -170,29 +166,14 @@ module Api
                                  else
                                    "1=1"
                                  end
-                               elsif current_user && Followship.where(follower_id: current_user.id, followed_id: @user.id, status: 'accepted').exists?
+                               elsif current_user&.following?(@user)
                                  "posts.visibility IN ('public', 'followers')"
                                else
                                  "posts.visibility = 'public'"
                                end
 
-        regular_sql = <<~SQL
-          SELECT posts.id AS post_id, posts.created_at AS feed_time,
-                 NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
-                 NULL::text AS repost_comment
-          FROM posts
-          WHERE posts.user_id = #{user_id} AND #{visibility_condition}
-        SQL
-
-        repost_sql = <<~SQL
-          SELECT reposts.original_post_id AS post_id, reposts.created_at AS feed_time,
-                 reposts.user_id AS repost_user_id, users.username AS repost_username,
-                 reposts.comment AS repost_comment
-          FROM reposts
-          INNER JOIN users ON users.id = reposts.user_id
-          INNER JOIN posts ON posts.id = reposts.original_post_id
-          WHERE reposts.user_id = #{user_id}
-        SQL
+        regular_sql = build_regular_posts_sql(user_id: user_id, visibility_condition: visibility_condition)
+        repost_sql = build_repost_sql(user_ids_sql: user_id.to_s)
 
         received_bookmarks_sql = <<~SQL
           SELECT posts.id AS post_id, posts.created_at AS feed_time,
@@ -217,24 +198,21 @@ module Api
                      else "(#{regular_sql}) UNION ALL (#{repost_sql})"
                      end
 
-        total_count = ActiveRecord::Base.connection.select_value("SELECT COUNT(*) FROM (#{source_sql}) AS profile_feed").to_i
-
-        offset = (page - 1) * per_page
-        order_clause = params[:type] == 'received_bookmarks' ? 'bookmarks_received_count DESC' : 'feed_time DESC'
-        feed_rows = ActiveRecord::Base.connection.select_all(
-          "#{source_sql} ORDER BY #{order_clause} LIMIT #{per_page.to_i} OFFSET #{offset.to_i}"
-        ).to_a
+        order = params[:type] == 'received_bookmarks' ? 'bookmarks_received_count DESC' : 'feed_time DESC'
+        feed_rows, total_count = execute_feed_query(source_sql, page: page, per_page: per_page, order: order)
 
         post_ids, posts_map = load_posts_from_feed_rows(feed_rows)
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
         comments_map = preload_preview_comments(post_ids)
+        following_ids_set = preload_following_ids(current_user)
 
         render json: {
           posts: feed_rows.filter_map do |row|
             post = posts_map[row['post_id']]
             next unless post
             entry = serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
-                              reposted_ids: reposted_ids, preview_comments_map: comments_map)
+                              reposted_ids: reposted_ids, following_ids: following_ids_set,
+                              preview_comments_map: comments_map)
             entry[:bookmarks_received_count] = row['bookmarks_received_count'].to_i if row['bookmarks_received_count']
             entry
           end,
