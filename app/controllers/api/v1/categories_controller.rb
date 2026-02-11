@@ -92,8 +92,8 @@ module Api
                          .includes(:post_images, :post_media, user: :user_profile)
                          .visible_to_public
                          .recent
-                         .page(params[:page])
-                         .per(20)
+        @posts = @posts.where(user_id: User.find_by_username_or_id!(params[:user_id]).id) if params[:user_id].present?
+        @posts = @posts.page(params[:page]).per(20)
 
         render json: {
           posts: @posts.map { |p| serialize_post(p) },
