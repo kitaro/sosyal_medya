@@ -165,10 +165,17 @@ module Api
 
         def user_activity(user)
           stat = user.stat
+          counts = ActiveRecord::Base.connection.select_one(
+            ActiveRecord::Base.sanitize_sql_array([
+              "SELECT (SELECT COUNT(*) FROM comments WHERE user_id = ?) AS total_comments,
+                      (SELECT COUNT(*) FROM likes WHERE user_id = ?) AS total_likes_given",
+              user.id, user.id
+            ])
+          )
           {
             total_posts: stat.posts_count,
-            total_comments: user.comments.count,
-            total_likes_given: user.likes.count,
+            total_comments: counts['total_comments'].to_i,
+            total_likes_given: counts['total_likes_given'].to_i,
             total_likes_received: stat.likes_received_count,
             total_reposts: stat.reposts_received_count
           }

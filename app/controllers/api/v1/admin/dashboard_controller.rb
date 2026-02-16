@@ -25,17 +25,17 @@ module Api
         private
 
         def dashboard_overview
-          user_status_counts = User.group(:account_status).count
-          total_users = user_status_counts.values.sum
-          {
-            total_users: total_users,
-            active_users: user_status_counts['active'] || 0,
-            verified_users: User.verified.count,
-            total_posts: Post.count,
-            total_comments: Comment.count,
-            total_likes: Like.count,
-            total_categories: Category.system.count
-          }
+          counts = ActiveRecord::Base.connection.select_one(<<~SQL)
+            SELECT
+              (SELECT COUNT(*) FROM users) AS total_users,
+              (SELECT COUNT(*) FROM users WHERE account_status = 'active') AS active_users,
+              (SELECT COUNT(*) FROM users WHERE email_verified = true) AS verified_users,
+              (SELECT COUNT(*) FROM posts) AS total_posts,
+              (SELECT COUNT(*) FROM comments) AS total_comments,
+              (SELECT COUNT(*) FROM likes) AS total_likes,
+              (SELECT COUNT(*) FROM categories WHERE user_id IS NULL) AS total_categories
+          SQL
+          counts.symbolize_keys
         end
 
         def recent_users
@@ -58,53 +58,66 @@ module Api
         end
 
         def user_stats
-          status_counts = User.group(:account_status).count
-          verified_counts = User.group(:email_verified).count
-          total = status_counts.values.sum
-          {
-            total: total,
-            active: status_counts['active'] || 0,
-            suspended: status_counts['suspended'] || 0,
-            deleted: status_counts['deleted'] || 0,
-            verified: verified_counts[true] || 0,
-            unverified: verified_counts[false] || 0
-          }
+          ActiveRecord::Base.connection.select_one(<<~SQL).symbolize_keys
+            SELECT
+              COUNT(*) AS total,
+              COUNT(*) FILTER (WHERE account_status = 'active') AS active,
+              COUNT(*) FILTER (WHERE account_status = 'suspended') AS suspended,
+              COUNT(*) FILTER (WHERE account_status = 'deleted') AS deleted,
+              COUNT(*) FILTER (WHERE email_verified = true) AS verified,
+              COUNT(*) FILTER (WHERE email_verified = false) AS unverified
+            FROM users
+          SQL
         end
 
         def post_stats
-          visibility_counts = Post.group(:visibility).count
-          total = visibility_counts.values.sum
-          {
-            total: total,
-            public: visibility_counts['public'] || 0,
-            followers_only: visibility_counts['followers'] || 0,
-            private: visibility_counts['private'] || 0,
-            with_images: Post.joins(:post_images).distinct.count,
-            with_media: Post.joins(:post_media).distinct.count
-          }
+          ActiveRecord::Base.connection.select_one(<<~SQL).symbolize_keys
+            SELECT
+              COUNT(*) AS total,
+              COUNT(*) FILTER (WHERE visibility = 'public') AS public,
+              COUNT(*) FILTER (WHERE visibility = 'followers') AS followers_only,
+              COUNT(*) FILTER (WHERE visibility = 'private') AS private,
+              COUNT(DISTINCT pi.post_id) AS with_images,
+              COUNT(DISTINCT pm.post_id) AS with_media
+            FROM posts
+            LEFT JOIN post_images pi ON pi.post_id = posts.id
+            LEFT JOIN post_media pm ON pm.post_id = posts.id
+          SQL
         end
 
         def engagement_stats
-          total_posts = Post.count
-          likes_count = Like.count
-          comments_count = Comment.count
+          row = ActiveRecord::Base.connection.select_one(<<~SQL)
+            SELECT
+              (SELECT COUNT(*) FROM posts) AS total_posts,
+              (SELECT COUNT(*) FROM likes) AS total_likes,
+              (SELECT COUNT(*) FROM comments) AS total_comments,
+              (SELECT COUNT(*) FROM reposts) AS total_reposts,
+              (SELECT COUNT(*) FROM bookmarks) AS total_bookmarks
+          SQL
+          total_posts = row['total_posts'].to_i
+          likes = row['total_likes'].to_i
+          comments = row['total_comments'].to_i
           {
-            total_likes: likes_count,
-            total_comments: comments_count,
-            total_reposts: Repost.count,
-            total_bookmarks: Bookmark.count,
-            avg_likes_per_post: total_posts > 0 ? (likes_count.to_f / total_posts).round(2) : 0,
-            avg_comments_per_post: total_posts > 0 ? (comments_count.to_f / total_posts).round(2) : 0
+            total_likes: likes,
+            total_comments: comments,
+            total_reposts: row['total_reposts'].to_i,
+            total_bookmarks: row['total_bookmarks'].to_i,
+            avg_likes_per_post: total_posts > 0 ? (likes.to_f / total_posts).round(2) : 0,
+            avg_comments_per_post: total_posts > 0 ? (comments.to_f / total_posts).round(2) : 0
           }
         end
 
         def growth_stats
-          {
-            users_last_7_days: User.where('created_at > ?', 7.days.ago).count,
-            users_last_30_days: User.where('created_at > ?', 30.days.ago).count,
-            posts_last_7_days: Post.where('created_at > ?', 7.days.ago).count,
-            posts_last_30_days: Post.where('created_at > ?', 30.days.ago).count
-          }
+          now = Time.current
+          ActiveRecord::Base.connection.select_one(
+            ActiveRecord::Base.sanitize_sql_array([<<~SQL, now - 7.days, now - 30.days, now - 7.days, now - 30.days])
+              SELECT
+                (SELECT COUNT(*) FROM users WHERE created_at > ?) AS users_last_7_days,
+                (SELECT COUNT(*) FROM users WHERE created_at > ?) AS users_last_30_days,
+                (SELECT COUNT(*) FROM posts WHERE created_at > ?) AS posts_last_7_days,
+                (SELECT COUNT(*) FROM posts WHERE created_at > ?) AS posts_last_30_days
+            SQL
+          ).symbolize_keys
         end
 
         def user_summary(user)

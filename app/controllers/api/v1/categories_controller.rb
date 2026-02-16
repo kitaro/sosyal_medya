@@ -120,25 +120,9 @@ module Api
         if params[:user_id].present?
           target_user = User.find_by_username_or_id!(params[:user_id])
           @posts = @posts.where(user_id: target_user.id)
-
-          # Kendi postlarını görüntülüyorsa tümünü göster, değilse visibility filtrele
-          unless current_user&.id == target_user.id
-            if current_user && Followship.where(follower_id: current_user.id, followed_id: target_user.id, status: 'accepted').exists?
-              @posts = @posts.where(visibility: %w[public followers])
-            else
-              @posts = @posts.visible_to_public
-            end
-          end
+                         .visible_posts_of(target_user, current_user)
         else
-          if current_user
-            following_ids = Followship.where(follower_id: current_user.id, status: 'accepted').select(:followed_id)
-            @posts = @posts.where(
-              "posts.visibility = 'public' OR posts.user_id = ? OR (posts.visibility = 'followers' AND posts.user_id IN (?))",
-              current_user.id, following_ids
-            )
-          else
-            @posts = @posts.visible_to_public
-          end
+          @posts = current_user ? @posts.visible_to_user(current_user) : @posts.visible_to_public
         end
         @posts = @posts.page(params[:page]).per(20)
 

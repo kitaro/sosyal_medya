@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_11_200004) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_16_063442) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -261,6 +261,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_11_200004) do
   end
 
   create_table "user_stats", force: :cascade do |t|
+    t.integer "bookmarks_received_count"
     t.integer "comments_received_count", default: 0, null: false
     t.datetime "created_at", null: false
     t.integer "followers_count", default: 0, null: false

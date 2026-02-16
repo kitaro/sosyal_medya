@@ -57,9 +57,6 @@ module Api
       # GET /api/v1/users/:id
       def show
         stats = @user.stat.as_json
-        if current_user&.id == @user.id
-          stats['bookmarks_received_count'] = Bookmark.where(post_id: @user.posts.select(:id)).count
-        end
 
         posted_category_ids = @user.posts.distinct.pluck(:primary_category_id).compact
         user_categories = Category.where(id: posted_category_ids)

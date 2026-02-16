@@ -3,12 +3,14 @@ class UserStat < ApplicationRecord
 
   # Validations
   validates :followers_count, :following_count, :posts_count, :likes_received_count,
-            :comments_received_count, :reposts_received_count, :sign_in_count,
+            :comments_received_count, :reposts_received_count, :bookmarks_received_count,
+            :sign_in_count,
             numericality: { greater_than_or_equal_to: 0 }
 
   COUNTER_COLUMNS = %w[
     followers_count following_count posts_count
     likes_received_count comments_received_count reposts_received_count
+    bookmarks_received_count
   ].freeze
 
   # Genel atomik increment/decrement — diger modeller icin (Like, Comment, Repost)
@@ -50,13 +52,15 @@ class UserStat < ApplicationRecord
   end
 
   def recalculate!
+    post_ids = user.posts.select(:id)
     update!(
       followers_count: user.followships_as_followed.accepted.count,
       following_count: user.followships_as_follower.accepted.count,
       posts_count: user.posts.count,
-      likes_received_count: Like.where(post_id: user.posts.select(:id)).count,
-      comments_received_count: Comment.where(post_id: user.posts.select(:id)).count,
-      reposts_received_count: Repost.where(original_post_id: user.posts.select(:id)).count
+      likes_received_count: Like.where(post_id: post_ids).count,
+      comments_received_count: Comment.where(post_id: post_ids).count,
+      reposts_received_count: Repost.where(original_post_id: post_ids).count,
+      bookmarks_received_count: Bookmark.where(post_id: post_ids).count
     )
   end
 

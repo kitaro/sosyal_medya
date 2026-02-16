@@ -46,9 +46,20 @@ class Post < ApplicationRecord
   scope :visible_to_user, ->(user) {
     following_ids = Followship.where(follower_id: user.id, status: 'accepted').select(:followed_id)
     where(
-      "visibility = 'public' OR (visibility = 'followers' AND user_id IN (?))",
-      following_ids
+      "posts.visibility = 'public' OR posts.user_id = ? OR (posts.visibility = 'followers' AND posts.user_id IN (?))",
+      user.id, following_ids
     )
+  }
+
+  # Belirli bir post sahibinin postlarını viewer perspektifinden filtrele
+  scope :visible_posts_of, ->(owner, viewer) {
+    if viewer&.id == owner.id
+      all
+    elsif viewer && Followship.where(follower_id: viewer.id, followed_id: owner.id, status: 'accepted').exists?
+      where(visibility: %w[public followers])
+    else
+      visible_to_public
+    end
   }
   before_create :assign_short_code
   after_create :increment_user_posts_count
