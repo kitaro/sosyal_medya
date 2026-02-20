@@ -9,7 +9,7 @@ module Api
         @posts = Post.visible_to_public
                     .where('created_at > ?', 7.days.ago)
                     .includes(:primary_category, :post_images, user: :user_profile)
-                    .order('(likes_count * 1 + comments_count * 2 + reposts_count * 3) DESC')
+                    .order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC'))
                     .page(params[:page])
                     .per(20)
 
@@ -25,12 +25,19 @@ module Api
 
       # GET /api/v1/trending/users
       def users
-        # Users with most followers gained in last 30 days
         @users = User.joins(:user_stat)
                     .includes(:user_profile, :user_stat)
                     .order('user_stats.followers_count DESC')
                     .page(params[:page])
-                    .per(20)
+                    .per(params[:per] || 20)
+
+        if current_user
+          # Exclude current user and already-followed users
+          followed_ids = current_user.followships_as_follower
+                                     .where(status: 'accepted')
+                                     .pluck(:followed_id)
+          @users = @users.where.not(id: [current_user.id] + followed_ids)
+        end
 
         render json: {
           users: @users.map { |u| serialize_user_card(u).merge(posts_count: u.stat.posts_count) },
@@ -44,7 +51,7 @@ module Api
         @categories = Category.joins(:posts)
                              .where('posts.created_at > ?', 7.days.ago)
                              .group('categories.id')
-                             .order('COUNT(posts.id) DESC')
+                             .order(Arel.sql('COUNT(posts.id) DESC'))
                              .page(params[:page])
                              .per(10)
 
