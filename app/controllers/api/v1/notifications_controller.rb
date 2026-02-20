@@ -45,14 +45,34 @@ module Api
       private
 
       def notification_json(notification)
-        {
+        data = {
           id: notification.id,
-          type: notification.notification_type,
+          notification_type: notification.notification_type,
           content: notification.content,
-          read: notification.read?,
+          read_at: notification.read_at,
           created_at: notification.created_at,
           actor: serialize_user_mini(notification.actor)
         }
+
+        post = related_post(notification)
+        if post
+          data[:post] = {
+            short_code: post.short_code,
+            username: post.user.username,
+            excerpt: post.content&.truncate(100)
+          }
+        end
+
+        data
+      end
+
+      def related_post(notification)
+        case notification.notifiable
+        when Like, Comment
+          notification.notifiable.post
+        when Repost
+          notification.notifiable.original_post
+        end
       end
     end
   end
