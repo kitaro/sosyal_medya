@@ -47,17 +47,38 @@ module Api
 
       # GET /api/v1/trending/categories
       def categories
-        # Categories with most posts in last 7 days
-        @categories = Category.joins(:posts)
-                             .where('posts.created_at > ?', 7.days.ago)
-                             .group('categories.id')
-                             .order(Arel.sql('COUNT(posts.id) DESC'))
-                             .page(params[:page])
-                             .per(10)
+        engagement_sql = 'SUM(posts.likes_count + posts.comments_count * 2 + posts.reposts_count * 3)'
+        cols = "categories.*, #{engagement_sql} AS total_engagement, COUNT(posts.id) AS recent_posts_count"
+
+        # System categories: last 7 days
+        system = Category.joins(:posts)
+                         .where(user_id: nil)
+                         .where('posts.created_at > ?', 7.days.ago)
+                         .group('categories.id')
+                         .select(cols)
+                         .order(Arel.sql("#{engagement_sql} DESC"))
+                         .limit(5)
+
+        # User categories: joined via post_categories table (last 10 days)
+        user_created = Category.joins(post_categories: :post)
+                               .where.not(user_id: nil)
+                               .where(is_public: true)
+                               .where('posts.created_at > ?', 10.days.ago)
+                               .group('categories.id')
+                               .select(cols)
+                               .order(Arel.sql("#{engagement_sql} DESC"))
+                               .limit(5)
+
+        serialize = ->(c) {
+          serialize_category(c).merge(
+            total_engagement: c.total_engagement.to_i,
+            recent_posts_count: c.recent_posts_count.to_i
+          )
+        }
 
         render json: {
-          categories: @categories.map { |c| serialize_category(c) },
-          meta: pagination_meta(@categories)
+          system_categories: system.map(&serialize),
+          user_categories: user_created.map(&serialize)
         }
       end
     end
