@@ -29,7 +29,7 @@ module Api
             type: 'comment'
           )
 
-          render json: { comment: comment_json(@comment) }, status: :created
+          render json: { comment: serialize_comment_mini(@comment) }, status: :created
         else
           render json: { errors: @comment.errors.full_messages }, status: :unprocessable_entity
         end
@@ -41,7 +41,7 @@ module Api
         authorize @comment
 
         if @comment.update(comment_params)
-          render json: { comment: comment_json(@comment) }
+          render json: { comment: serialize_comment_mini(@comment) }
         else
           render json: { errors: @comment.errors.full_messages }, status: :unprocessable_entity
         end
