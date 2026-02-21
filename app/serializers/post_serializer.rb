@@ -105,10 +105,13 @@ module PostSerializer
     }
 
     if row['repost_user_id'].present?
+      repost_user_id = row['repost_user_id'].to_i
       data[:reposted_by] = row['repost_username']
-      data[:reposted_by_id] = row['repost_user_id'].to_i
+      data[:reposted_by_id] = repost_user_id
       data[:reposted_at] = row['feed_time']
       data[:repost_comment] = row['repost_comment'] if row['repost_comment'].present?
+      data[:is_repost_owner] = (current_user&.id == repost_user_id) if current_user
+      data[:repost_id] = row['repost_id'].to_i if row['repost_id'].present?
 
       if post.deleted?
         # Soft-deleted post — repost kartında "silindi" placeholder'ı

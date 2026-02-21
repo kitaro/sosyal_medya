@@ -81,7 +81,7 @@ Rails.application.routes.draw do
       resources :comments, only: [:show, :update, :destroy]
 
       # Reposts
-      resources :reposts, only: [:index, :destroy]
+      resources :reposts, only: [:index, :show, :update, :destroy]
 
       # Bookmarks
       resources :bookmarks, only: [:index, :destroy] do

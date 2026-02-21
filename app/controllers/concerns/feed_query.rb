@@ -7,7 +7,7 @@ module FeedQuery
     sanitize_feed_sql(<<~SQL, user_id.to_i)
       SELECT posts.id AS post_id, posts.created_at AS feed_time,
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
-             NULL::text AS repost_comment
+             NULL::text AS repost_comment, NULL::integer AS repost_id
       FROM posts
       WHERE posts.deleted_at IS NULL AND posts.user_id = ? AND #{visibility_condition}
     SQL
@@ -17,7 +17,7 @@ module FeedQuery
     sanitize_feed_sql(<<~SQL, current_user_id.to_i, following_ids)
       SELECT posts.id AS post_id, posts.created_at AS feed_time,
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
-             NULL::text AS repost_comment
+             NULL::text AS repost_comment, NULL::integer AS repost_id
       FROM posts
       WHERE posts.deleted_at IS NULL
         AND (posts.user_id = ?
@@ -30,7 +30,7 @@ module FeedQuery
     sanitize_feed_sql(<<~SQL, user_ids)
       SELECT reposts.original_post_id AS post_id, reposts.created_at AS feed_time,
              reposts.user_id AS repost_user_id, users.username AS repost_username,
-             reposts.comment AS repost_comment
+             reposts.comment AS repost_comment, reposts.id AS repost_id
       FROM reposts
       INNER JOIN users ON users.id = reposts.user_id
       INNER JOIN posts ON posts.id = reposts.original_post_id

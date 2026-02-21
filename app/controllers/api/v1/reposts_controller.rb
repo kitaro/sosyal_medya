@@ -1,6 +1,39 @@
 module Api
   module V1
     class RepostsController < ApplicationController
+      include PostSerializer
+
+      skip_before_action :authenticate_user!, only: [:show]
+
+      # GET /api/v1/reposts/:id
+      def show
+        @repost = Repost.includes(:user, original_post: [:primary_category, :categories, :post_images, :post_media, user: :user_profile])
+                        .find(params[:id])
+        post = @repost.original_post
+
+        unless post.visible_to?(current_user)
+          render json: { error: 'Post not accessible' }, status: :forbidden
+          return
+        end
+
+        render json: {
+          repost: {
+            id: @repost.id,
+            comment: @repost.comment,
+            created_at: @repost.created_at,
+            user: serialize_user_mini(@repost.user),
+            original_post: serialize_post(post,
+              include_visibility: true,
+              include_reposts_count: true,
+              include_category: true,
+              include_media: true,
+              include_all_categories: true,
+              include_current_user_state: true
+            )
+          }
+        }
+      end
+
       # POST /api/v1/posts/:id/repost
       def create
         @post = Post.find_by_short_code_or_id!(params[:id])
@@ -27,6 +60,17 @@ module Api
         else
           render json: { errors: @repost.errors.full_messages }, status: :unprocessable_entity
         end
+      end
+
+      # PATCH /api/v1/reposts/:id
+      def update
+        @repost = current_user.reposts.find(params[:id])
+        @repost.update!(comment: params[:comment].to_s.strip.presence)
+
+        render json: {
+          message: 'Repost updated',
+          repost: repost_json(@repost)
+        }
       end
 
       # DELETE /api/v1/reposts/:id
