@@ -1,0 +1,66 @@
+module Api
+  module V1
+    class ConversationMessagesController < ApplicationController
+      before_action :set_conversation
+
+      # POST /api/v1/conversations/:conversation_id/messages
+      def create
+        participant = @conversation.conversation_participants.find_by(user_id: current_user.id, left_at: nil)
+
+        unless participant
+          render json: { error: 'You are not a participant of this conversation' }, status: :forbidden
+          return
+        end
+
+        message = @conversation.messages.build(
+          sender: current_user,
+          content: message_params[:content],
+          message_type: message_params[:image_urls].present? ? 'image' : 'text'
+        )
+
+        ActiveRecord::Base.transaction do
+          message.save!
+
+          # Görselleri ekle
+          if message_params[:image_urls].present?
+            Array(message_params[:image_urls]).each_with_index do |url, index|
+              message.message_images.create!(image_url: url, position: index)
+            end
+          end
+        end
+
+        message.reload
+
+        serialized = serialize_message(message)
+
+        # ActionCable: Konuşma kanalına broadcast
+        ConversationChannel.broadcast_to(@conversation, {
+          type: 'new_message',
+          message: serialized
+        })
+
+        # Diğer katılımcılara bildirim
+        @conversation.conversation_participants.active.where.not(user_id: current_user.id).each do |cp|
+          # Kullanıcı kanalına okunmamış sayı güncelle
+          UserNotificationChannel.broadcast_to(cp.user, {
+            type: 'new_dm',
+            conversation_id: @conversation.id,
+            message: serialize_message_compact(message)
+          })
+        end
+
+        render json: { message: serialized }, status: :created
+      end
+
+      private
+
+      def set_conversation
+        @conversation = Conversation.for_user(current_user).find(params[:conversation_id])
+      end
+
+      def message_params
+        params.require(:message).permit(:content, image_urls: [])
+      end
+    end
+  end
+end

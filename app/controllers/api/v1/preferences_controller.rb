@@ -24,7 +24,7 @@ module Api
         params.require(:preferences).permit(
           :timezone, :locale, :theme,
           :email_notifications, :push_notifications, :sms_notifications,
-          :show_online_status, :allow_tagging, :profile_visibility,
+          :show_online_status, :allow_tagging, :allow_dms_from, :profile_visibility,
           :notification_settings, :privacy_settings
         )
       end

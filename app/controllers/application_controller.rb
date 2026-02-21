@@ -5,6 +5,8 @@ class ApplicationController < ActionController::API
   include UserSerializer
   include CategorySerializer
   include PostSerializer
+  include ConversationSerializer
+  include MessageSerializer
 
   before_action :set_locale
   before_action :authenticate_user!

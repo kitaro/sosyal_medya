@@ -9,7 +9,8 @@ class NotificationService
     'follow_accepted' => "%{actor} accepted your follow request",
     'mention'         => "%{actor} mentioned you",
     'post_edited'     => "%{actor} edited a post you reposted",
-    'post_deleted'    => "%{actor} deleted a post you reposted"
+    'post_deleted'    => "%{actor} deleted a post you reposted",
+    'new_message'     => "%{actor} sent you a message"
   }.freeze
 
   def self.notify(recipient:, actor:, notifiable:, type:)

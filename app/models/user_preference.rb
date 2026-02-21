@@ -5,6 +5,7 @@ class UserPreference < ApplicationRecord
   validates :locale, presence: true, inclusion: { in: %w[en tr de es fr] }
   validates :theme, inclusion: { in: %w[light dark auto] }
   validates :profile_visibility, inclusion: { in: %w[public private] }
+  validates :allow_dms_from, inclusion: { in: %w[everyone following nobody] }
 
   # Default values are set in migration, but we can also set them here
   after_initialize :set_defaults, if: :new_record?
@@ -16,6 +17,7 @@ class UserPreference < ApplicationRecord
     self.locale ||= 'en'
     self.theme ||= 'light'
     self.profile_visibility ||= 'public'
+    self.allow_dms_from ||= 'everyone'
     self.email_notifications = true if email_notifications.nil?
     self.push_notifications = true if push_notifications.nil?
     self.sms_notifications = false if sms_notifications.nil?

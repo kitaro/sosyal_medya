@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_21_105119) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_21_120138) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -87,6 +87,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_21_105119) do
     t.index ["user_id"], name: "index_comments_on_user_id"
   end
 
+  create_table "conversation_participants", force: :cascade do |t|
+    t.bigint "conversation_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "last_read_at"
+    t.datetime "left_at"
+    t.boolean "muted", default: false, null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["conversation_id", "user_id"], name: "idx_conv_participants_unique", unique: true
+    t.index ["conversation_id"], name: "index_conversation_participants_on_conversation_id"
+    t.index ["user_id", "left_at"], name: "idx_conv_participants_active"
+    t.index ["user_id"], name: "index_conversation_participants_on_user_id"
+  end
+
+  create_table "conversations", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "created_by_id", null: false
+    t.string "group_name"
+    t.boolean "is_group", default: false, null: false
+    t.datetime "last_message_at"
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_conversations_on_created_by_id"
+    t.index ["last_message_at"], name: "index_conversations_on_last_message_at", order: :desc
+  end
+
   create_table "followships", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "followed_id", null: false
@@ -108,6 +133,38 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_21_105119) do
     t.index ["post_id"], name: "index_likes_on_post_id"
     t.index ["user_id", "post_id"], name: "index_likes_on_user_id_and_post_id", unique: true
     t.index ["user_id"], name: "index_likes_on_user_id"
+  end
+
+  create_table "message_images", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "image_url", null: false
+    t.bigint "message_id", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["message_id"], name: "index_message_images_on_message_id"
+  end
+
+  create_table "message_reactions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "emoji", null: false
+    t.bigint "message_id", null: false
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.index ["message_id", "user_id", "emoji"], name: "idx_message_reactions_unique", unique: true
+    t.index ["message_id"], name: "index_message_reactions_on_message_id"
+    t.index ["user_id"], name: "index_message_reactions_on_user_id"
+  end
+
+  create_table "messages", force: :cascade do |t|
+    t.text "content"
+    t.bigint "conversation_id", null: false
+    t.datetime "created_at", null: false
+    t.string "message_type", default: "text", null: false
+    t.bigint "sender_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["conversation_id", "created_at"], name: "idx_messages_conv_created", order: { created_at: :desc }
+    t.index ["conversation_id"], name: "index_messages_on_conversation_id"
+    t.index ["sender_id"], name: "index_messages_on_sender_id"
   end
 
   create_table "notifications", force: :cascade do |t|
@@ -229,6 +286,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_21_105119) do
   end
 
   create_table "user_preferences", force: :cascade do |t|
+    t.string "allow_dms_from", default: "everyone", null: false
     t.boolean "allow_tagging", default: true
     t.datetime "created_at", null: false
     t.boolean "email_notifications", default: true
@@ -346,10 +404,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_21_105119) do
   add_foreign_key "categories", "users"
   add_foreign_key "comments", "posts"
   add_foreign_key "comments", "users"
+  add_foreign_key "conversation_participants", "conversations"
+  add_foreign_key "conversation_participants", "users"
+  add_foreign_key "conversations", "users", column: "created_by_id"
   add_foreign_key "followships", "users", column: "followed_id"
   add_foreign_key "followships", "users", column: "follower_id"
   add_foreign_key "likes", "posts"
   add_foreign_key "likes", "users"
+  add_foreign_key "message_images", "messages"
+  add_foreign_key "message_reactions", "messages"
+  add_foreign_key "message_reactions", "users"
+  add_foreign_key "messages", "conversations"
+  add_foreign_key "messages", "users", column: "sender_id"
   add_foreign_key "notifications", "users", column: "actor_id"
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "post_categories", "categories"

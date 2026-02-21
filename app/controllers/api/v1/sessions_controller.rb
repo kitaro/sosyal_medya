@@ -13,6 +13,13 @@ module Api
             reset_session
             session[:user_id] = @user.id
 
+            # Signed cookie for ActionCable WebSocket auth
+            cookies.signed[:user_id] = {
+              value: @user.id,
+              httponly: true,
+              same_site: :lax
+            }
+
             # Log the login
             UserLoginLog.create!(
               user: @user,
@@ -69,6 +76,7 @@ module Api
       # DELETE /api/v1/logout
       def destroy
         reset_session
+        cookies.delete(:user_id)
         render json: { message: I18n.t('session.logged_out') }
       end
 

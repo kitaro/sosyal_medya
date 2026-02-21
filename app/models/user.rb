@@ -16,6 +16,11 @@ class User < ApplicationRecord
   has_many :bookmarks, dependent: :destroy
   has_many :username_histories, dependent: :destroy
 
+  # Conversations / DM
+  has_many :conversation_participants, dependent: :destroy
+  has_many :conversations, through: :conversation_participants
+  has_many :sent_messages, class_name: 'Message', foreign_key: :sender_id, dependent: :destroy
+
   # Followships
   has_many :followships_as_follower, class_name: 'Followship', foreign_key: 'follower_id', dependent: :destroy
   has_many :followships_as_followed, class_name: 'Followship', foreign_key: 'followed_id', dependent: :destroy

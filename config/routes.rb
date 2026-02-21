@@ -2,6 +2,9 @@ Rails.application.routes.draw do
   # Health check endpoint
   get 'up' => 'rails/health#show', as: :rails_health_check
 
+  # ActionCable WebSocket
+  mount ActionCable.server => '/cable'
+
   # API routes
   namespace :api do
     namespace :v1 do
@@ -130,6 +133,22 @@ Rails.application.routes.draw do
       get 'feed', to: 'posts#index'
       get 'feed/following', to: 'feed#following'
       get 'feed/discover', to: 'feed#discover'
+
+      # Conversations / DM
+      resources :conversations, only: [:index, :create, :show, :destroy] do
+        collection do
+          get :unread_count
+        end
+        member do
+          post :read
+        end
+        resources :messages, only: [:create], controller: 'conversation_messages'
+      end
+
+      resources :messages, only: [] do
+        resources :reactions, only: [:create], controller: 'message_reactions'
+        delete 'reactions', to: 'message_reactions#destroy'
+      end
 
       # Image uploads
       post 'uploads/images', to: 'uploads#images'
