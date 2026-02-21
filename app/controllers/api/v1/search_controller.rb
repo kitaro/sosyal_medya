@@ -8,38 +8,49 @@ module Api
         query = params[:q].to_s.strip.first(100)
 
         if query.blank?
-          render json: { error: 'Query parameter is required' }, status: :bad_request
+          render json: { users: [], posts: [], categories: [] }
           return
         end
 
-        @users = User.where('username ILIKE ? OR email ILIKE ?', "%#{query}%", "%#{query}%")
-                    .includes(:user_profile, :user_stat)
+        @users = User.where('username ILIKE :q OR email ILIKE :q', q: "%#{query}%")
+                    .includes(:user_profile, :user_stat, :user_preference)
                     .limit(5)
 
         @posts = Post.visible_to_public
                     .where('content ILIKE ?', "%#{query}%")
-                    .includes(:primary_category, user: :user_profile)
+                    .includes(:primary_category, :post_images, user: :user_profile)
                     .recent
                     .limit(10)
 
         @categories = Category.where('name ILIKE ?', "%#{query}%")
+                             .order(posts_count: :desc)
                              .limit(5)
 
         render json: {
           users: @users.map { |u| serialize_user_card(u) },
-          posts: @posts.map { |p| post_json(p) },
-          categories: @categories.map { |c| serialize_category(c) }
+          posts: @posts.map { |p| serialize_post(p, include_category: true, include_media: true) },
+          categories: @categories.map { |c| serialize_category(c, detailed: true) }
         }
       end
 
-      # GET /api/v1/search/users?q=query
+      # GET /api/v1/search/users?q=query&sort=relevant|followers
       def users
         query = params[:q].to_s.strip.first(100)
 
-        @users = User.where('username ILIKE ? OR email ILIKE ?', "%#{query}%", "%#{query}%")
-                    .includes(:user_profile, :user_stat)
-                    .page(params[:page])
-                    .per(20)
+        @users = User.joins(:user_profile).includes(:user_profile, :user_stat, :user_preference)
+
+        if query.present?
+          @users = @users.where(
+            'users.username ILIKE :q OR users.email ILIKE :q OR user_profiles.full_name ILIKE :q',
+            q: "%#{query}%"
+          )
+        end
+
+        if params[:sort] == 'followers'
+          @users = @users.joins(:user_stat).order('user_stats.followers_count DESC')
+        end
+
+        @users = @users.page(params[:page]).per(20)
 
         render json: {
           users: @users.map { |u| serialize_user_card(u) },
@@ -47,54 +58,66 @@ module Api
         }
       end
 
-      # GET /api/v1/search/posts?q=query
+      # GET /api/v1/search/posts?q=query&sort=recent|popular&category_id=1&date_from=2026-01-01&date_to=2026-02-01
       def posts
         query = params[:q].to_s.strip.first(100)
 
         @posts = Post.visible_to_public
-                    .where('content ILIKE ?', "%#{query}%")
-                    .includes(:primary_category, :post_images, user: :user_profile)
-                    .recent
-                    .page(params[:page])
-                    .per(20)
+        @posts = @posts.where('content ILIKE ?', "%#{query}%") if query.present?
+        @posts = @posts.where(primary_category_id: params[:category_id]) if params[:category_id].present?
+
+        if params[:date_from].present?
+          @posts = @posts.where('posts.created_at >= ?', safe_parse_date(params[:date_from])&.beginning_of_day)
+        end
+        if params[:date_to].present?
+          @posts = @posts.where('posts.created_at <= ?', safe_parse_date(params[:date_to])&.end_of_day)
+        end
+
+        @posts = params[:sort] == 'popular' ? @posts.engagement_score : @posts.recent
+        @posts = @posts.includes(:primary_category, :post_images, user: :user_profile)
+                      .page(params[:page])
+                      .per(20)
 
         render json: {
-          posts: @posts.map { |p| post_json(p) },
+          posts: @posts.map { |p| serialize_post(p, include_category: true, include_media: true) },
           meta: pagination_meta(@posts)
         }
       end
 
-      # GET /api/v1/search/categories?q=query
+      # GET /api/v1/search/categories?q=query&type=system|user|all
       def categories
         query = params[:q].to_s.strip.first(100)
 
-        @categories = Category.where('name ILIKE ? OR description ILIKE ?', "%#{query}%", "%#{query}%")
-                             .page(params[:page])
-                             .per(20)
+        @categories = Category.where('user_id IS NULL OR is_public = ?', true)
+
+        if query.present?
+          @categories = @categories.where('name ILIKE ? OR description ILIKE ?', "%#{query}%", "%#{query}%")
+        end
+
+        case params[:type]
+        when 'system'
+          @categories = @categories.system
+        when 'user'
+          @categories = @categories.user_created.public_categories
+        end
+
+        @categories = @categories.order(posts_count: :desc)
+                                .includes(:user)
+                                .page(params[:page])
+                                .per(20)
 
         render json: {
-          categories: @categories.map { |c| serialize_category(c) },
+          categories: @categories.map { |c| serialize_category(c, detailed: true) },
           meta: pagination_meta(@categories)
         }
       end
 
       private
 
-      # SearchController uses "category:" key (not "primary_category:")
-      # so post_json stays local to preserve frontend API contract
-      def post_json(post)
-        data = {
-          id: post.id,
-          content: post.content,
-          likes_count: post.likes_count,
-          comments_count: post.comments_count,
-          created_at: post.created_at,
-          user: serialize_user_mini(post.user)
-        }
-        if post.primary_category
-          data[:category] = { name: post.primary_category.name, color: post.primary_category.color }
-        end
-        data
+      def safe_parse_date(str)
+        Date.parse(str)
+      rescue ArgumentError, TypeError
+        nil
       end
     end
   end
