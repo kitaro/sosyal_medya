@@ -97,6 +97,12 @@ module Api
           end
         end
 
+        NotificationService.notify_mentions(
+          text: @post.content,
+          actor: current_user,
+          notifiable: @post
+        )
+
         render json: {
           post: serialize_post(@post,
             include_visibility: true,

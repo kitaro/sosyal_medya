@@ -56,33 +56,55 @@ module Api
 
       # GET /api/v1/users/:id
       def show
-        stats = @user.stat.as_json
-
-        posted_category_ids = @user.posts.distinct.pluck(:primary_category_id).compact
-        user_categories = Category.where(id: posted_category_ids)
-                                  .or(Category.where(user_id: @user.id))
-                                  .order(posts_count: :desc)
-
-        # Başka kullanıcının profilinde gizli kategorileri filtrele
-        unless current_user&.id == @user.id
-          user_categories = user_categories.where("is_public = ? OR user_id IS NULL", true)
-        end
+        is_own = current_user&.id == @user.id
+        is_follower = !is_own && current_user&.following?(@user)
+        is_private = @user.private_account?
+        restricted = is_private && !is_own && !is_follower
 
         response = {
           user: serialize_user_full(@user),
-          profile: @user.profile,
-          stats: stats,
-          categories: user_categories.map { |c| serialize_category(c) },
           is_following: current_user&.following?(@user),
-          follow_requested: current_user&.follow_requested?(@user)
+          follow_requested: current_user&.follow_requested?(@user),
+          is_private: is_private,
+          is_restricted: restricted
         }
 
-        if current_user&.id == @user.id
-          response[:username_change_info] = @user.username_change_info.merge(
-            history: @user.username_histories.recent_first.limit(5).map do |h|
-              { old_username: h.old_username, new_username: h.new_username, changed_at: h.changed_at }
-            end
-          )
+        if restricted
+          # Private profil — sadece temel bilgiler
+          response[:profile] = {
+            full_name: @user.profile.full_name,
+            avatar_url: @user.profile.avatar_url,
+            cover_photo_url: @user.profile.cover_photo_url
+          }
+          response[:stats] = {
+            posts_count: 0,
+            followers_count: @user.stat.followers_count,
+            following_count: 0
+          }
+          response[:categories] = []
+        else
+          stats = @user.stat.as_json
+
+          posted_category_ids = @user.posts.distinct.pluck(:primary_category_id).compact
+          user_categories = Category.where(id: posted_category_ids)
+                                    .or(Category.where(user_id: @user.id))
+                                    .order(posts_count: :desc)
+
+          unless is_own
+            user_categories = user_categories.where("is_public = ? OR user_id IS NULL", true)
+          end
+
+          response[:profile] = @user.profile
+          response[:stats] = stats
+          response[:categories] = user_categories.map { |c| serialize_category(c) }
+
+          if is_own
+            response[:username_change_info] = @user.username_change_info.merge(
+              history: @user.username_histories.recent_first.limit(5).map do |h|
+                { old_username: h.old_username, new_username: h.new_username, changed_at: h.changed_at }
+              end
+            )
+          end
         end
 
         render json: response
@@ -148,6 +170,11 @@ module Api
       # GET /api/v1/users/:id/followers
       def followers
         @user = User.find_by_username_or_id!(params[:id])
+
+        if @user.private_account? && current_user&.id != @user.id && !current_user&.following?(@user)
+          return render json: { error: 'This account is private', restricted: true }, status: :forbidden
+        end
+
         @followers = @user.followers
                           .where(followships: { status: "accepted" })
                           .includes(:user_profile)
@@ -165,6 +192,11 @@ module Api
       # GET /api/v1/users/:id/following
       def following
         @user = User.find_by_username_or_id!(params[:id])
+
+        if @user.private_account? && current_user&.id != @user.id && !current_user&.following?(@user)
+          return render json: { error: 'This account is private', restricted: true }, status: :forbidden
+        end
+
         @following = @user.following
                           .where(followships: { status: "accepted" })
                           .includes(:user_profile)
@@ -181,6 +213,10 @@ module Api
 
       # GET /api/v1/users/:id/posts
       def posts
+        if @user.private_account? && current_user&.id != @user.id && !current_user&.following?(@user)
+          return render json: { posts: [], meta: raw_pagination_meta(1, 20, 0), restricted: true }
+        end
+
         page, per_page = sanitize_feed_params
         user_id = @user.id.to_i
 
@@ -261,7 +297,7 @@ module Api
       end
 
       def set_user
-        @user = User.includes(:user_profile, :user_stat).find_by_username_or_id!(params[:id])
+        @user = User.includes(:user_profile, :user_stat, :user_preference).find_by_username_or_id!(params[:id])
       end
 
       def user_params

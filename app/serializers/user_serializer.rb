@@ -10,20 +10,23 @@ module UserSerializer
     }
   end
 
-  # Search/listing: {id, username, full_name, avatar_url, bio, followers_count}
+  # Search/listing: {id, username, full_name, avatar_url, bio, followers_count, is_online}
   def serialize_user_card(user)
+    show_online = user.preference.show_online_status
     {
       id: user.id,
       username: user.username,
       full_name: user.profile.full_name,
       avatar_url: user.profile.avatar_url,
       bio: user.profile.bio,
-      followers_count: user.stat&.followers_count || 0
+      followers_count: user.stat&.followers_count || 0,
+      is_online: show_online ? user.last_seen_at.present? && user.last_seen_at > 5.minutes.ago : false
     }
   end
 
-  # Full profile: {id, username, email, full_name, bio, motto, avatar_url, created_at}
+  # Full profile: {id, username, email, full_name, bio, motto, avatar_url, created_at, is_online, last_seen_at}
   def serialize_user_full(user)
+    show_online = user.preference.show_online_status
     {
       id: user.id,
       username: user.username,
@@ -32,7 +35,9 @@ module UserSerializer
       bio: user.profile.bio,
       motto: user.profile.motto,
       avatar_url: user.profile.avatar_url,
-      created_at: user.created_at
+      created_at: user.created_at,
+      is_online: show_online ? user.last_seen_at.present? && user.last_seen_at > 5.minutes.ago : false,
+      last_seen_at: show_online ? user.last_seen_at : nil
     }
   end
 end

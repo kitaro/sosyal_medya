@@ -29,6 +29,13 @@ module Api
             type: 'comment'
           )
 
+          NotificationService.notify_mentions(
+            text: @comment.content,
+            actor: current_user,
+            notifiable: @comment,
+            exclude_user_ids: [@post.user_id]
+          )
+
           render json: { comment: serialize_comment_mini(@comment) }, status: :created
         else
           render json: { errors: @comment.errors.full_messages }, status: :unprocessable_entity

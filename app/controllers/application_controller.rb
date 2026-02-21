@@ -8,6 +8,7 @@ class ApplicationController < ActionController::API
 
   before_action :set_locale
   before_action :authenticate_user!
+  after_action :touch_last_seen
 
   rescue_from ActionController::ParameterMissing, with: :bad_request
   rescue_from Pundit::NotAuthorizedError, with: :forbidden
@@ -46,6 +47,13 @@ class ApplicationController < ActionController::API
       render json: { error: I18n.t('session.account_inactive') }, status: :forbidden
       return
     end
+  end
+
+  def touch_last_seen
+    return unless current_user
+    return if current_user.last_seen_at && current_user.last_seen_at > 1.minute.ago
+
+    current_user.update_column(:last_seen_at, Time.current)
   end
 
   def bad_request(exception)
