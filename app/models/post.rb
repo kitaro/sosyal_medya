@@ -8,8 +8,13 @@ class Post < ApplicationRecord
   has_many :post_media, dependent: :destroy
   has_many :comments, dependent: :destroy
   has_many :likes, dependent: :destroy
-  has_many :reposts, foreign_key: 'original_post_id', dependent: :destroy
+  has_many :reposts, foreign_key: 'original_post_id'
   has_many :bookmarks, dependent: :destroy
+
+  # Soft delete — silinen postlar default sorgulardan hariç
+  default_scope { where(deleted_at: nil) }
+  scope :with_deleted, -> { unscope(where: :deleted_at) }
+  scope :only_deleted, -> { unscope(where: :deleted_at).where.not(deleted_at: nil) }
 
   validates :content, length: { maximum: 5000 }, allow_blank: true
   validates :visibility, inclusion: { in: %w[public followers private] }
@@ -64,6 +69,7 @@ class Post < ApplicationRecord
   before_create :assign_short_code
   after_create :increment_user_posts_count
   after_destroy :decrement_user_posts_count
+  before_destroy :destroy_reposts_on_hard_delete
 
   before_validation :set_default_visibility, on: :create
   before_validation :ensure_primary_category, on: :create
@@ -98,6 +104,17 @@ class Post < ApplicationRecord
     reposts.exists?(user_id: user.id)
   end
 
+  def soft_delete!
+    transaction do
+      update_columns(deleted_at: Time.current)
+      user.stat.decrement_posts!
+    end
+  end
+
+  def deleted?
+    deleted_at.present?
+  end
+
   def all_media
     images = post_images.map { |img| { type: 'image', data: img, position: img.position } }
     media = post_media.map { |m| { type: m.media_type, data: m, position: m.position } }
@@ -112,6 +129,10 @@ class Post < ApplicationRecord
 
   def decrement_user_posts_count
     user.stat.decrement_posts!
+  end
+
+  def destroy_reposts_on_hard_delete
+    reposts.destroy_all
   end
 
   def assign_short_code

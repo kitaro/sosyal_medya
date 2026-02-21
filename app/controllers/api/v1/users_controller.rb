@@ -242,7 +242,7 @@ module Api
                  COUNT(bookmarks.id) AS bookmarks_received_count
           FROM posts
           INNER JOIN bookmarks ON bookmarks.post_id = posts.id
-          WHERE posts.user_id = ?
+          WHERE posts.user_id = ? AND posts.deleted_at IS NULL
           GROUP BY posts.id, posts.created_at
         SQL
 
@@ -270,6 +270,7 @@ module Api
           posts: feed_rows.filter_map do |row|
             post = posts_map[row['post_id']]
             next unless post
+            next if post.deleted? && row['repost_user_id'].blank?
             entry = serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
                               reposted_ids: reposted_ids, following_ids: following_ids_set,
                               preview_comments_map: comments_map)

@@ -27,6 +27,7 @@ module Api
             posts: feed_rows.filter_map do |row|
               post = posts_map[row['post_id']]
               next unless post
+              next if post.deleted? && row['repost_user_id'].blank?
               serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
                                 reposted_ids: reposted_ids, following_ids: following_ids_set,
                                 preview_comments_map: comments_map)
@@ -124,6 +125,7 @@ module Api
         authorize @post
 
         ActiveRecord::Base.transaction do
+          @post.is_edited = true
           @post.update!(post_params)
 
           if params.key?(:images)
@@ -140,6 +142,8 @@ module Api
             end
           end
         end
+
+        NotificationService.notify_reposters(post: @post, actor: current_user, type: 'post_edited') if @post.reposts.exists?
 
         @post.reload
         render json: {
@@ -162,7 +166,9 @@ module Api
         @post = Post.find_by_short_code_or_id!(params[:id])
         authorize @post
 
-        @post.destroy
+        NotificationService.notify_reposters(post: @post, actor: current_user, type: 'post_deleted') if @post.reposts.exists?
+
+        @post.soft_delete!
         render json: { message: "Post deleted successfully" }
       end
 

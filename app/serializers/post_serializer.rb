@@ -13,6 +13,8 @@ module PostSerializer
       likes_count: post.likes_count,
       comments_count: post.comments_count,
       created_at: post.created_at,
+      updated_at: post.updated_at,
+      is_edited: post.is_edited,
       user: serialize_user_mini(post.user)
     }
 
@@ -88,6 +90,8 @@ module PostSerializer
       comments_count: post.comments_count,
       reposts_count: post.reposts_count,
       created_at: post.created_at,
+      updated_at: post.updated_at,
+      is_edited: post.is_edited,
       user: user_data,
       visibility: post.visibility,
       liked_by_current_user: liked_ids.include?(post.id),
@@ -106,8 +110,13 @@ module PostSerializer
       data[:reposted_at] = row['feed_time']
       data[:repost_comment] = row['repost_comment'] if row['repost_comment'].present?
 
-      # Repost edilen post, current_user tarafından görüntülenemiyorsa içeriği gizle
-      unless repost_visible_to_current_user?(post, following_ids)
+      if post.deleted?
+        # Soft-deleted post — repost kartında "silindi" placeholder'ı
+        data[:is_deleted] = true
+        data[:content] = nil
+        data[:images] = []
+      elsif !repost_visible_to_current_user?(post, following_ids)
+        # Repost edilen post, current_user tarafından görüntülenemiyorsa içeriği gizle
         data[:restricted] = true
         data[:restriction_reason] = post.visibility
         data[:content] = nil
@@ -128,7 +137,8 @@ module PostSerializer
   # Feed row'larından post'ları toplu yükle
   def load_posts_from_feed_rows(feed_rows)
     post_ids = feed_rows.map { |r| r['post_id'] }.uniq
-    posts_map = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
+    posts_map = Post.with_deleted
+                    .includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
                     .where(id: post_ids)
                     .index_by(&:id)
     [post_ids, posts_map]

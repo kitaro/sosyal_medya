@@ -4,7 +4,7 @@ module Api
       class PostsController < BaseController
         # GET /api/v1/admin/posts
         def index
-          @posts = Post.includes(:user, :primary_category)
+          @posts = Post.with_deleted.includes(:user, :primary_category)
                       .order(created_at: :desc)
                       .page(params[:page])
                       .per(50)
@@ -22,7 +22,7 @@ module Api
 
         # GET /api/v1/admin/posts/:id
         def show
-          @post = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_stat).find(params[:id])
+          @post = Post.with_deleted.includes(:primary_category, :categories, :post_images, :post_media, user: :user_stat).find(params[:id])
 
           render json: {
             post: admin_post_json(@post, detailed: true),
@@ -33,15 +33,14 @@ module Api
 
         # DELETE /api/v1/admin/posts/:id/remove
         def remove
-          @post = Post.find(params[:id])
+          @post = Post.with_deleted.find(params[:id])
 
           # Log admin action
           log_admin_action('remove_post', @post)
 
-          # Send notification to post owner
-          # UserMailer.post_removed(@post.user, @post, params[:reason]).deliver_later
+          NotificationService.notify_reposters(post: @post, actor: current_user, type: 'post_deleted') if @post.reposts.exists?
 
-          @post.destroy
+          @post.soft_delete!
 
           render json: { message: 'Post removed successfully' }
         end

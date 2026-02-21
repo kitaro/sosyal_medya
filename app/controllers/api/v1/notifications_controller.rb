@@ -59,7 +59,8 @@ module Api
           data[:post] = {
             short_code: post.short_code,
             username: post.user.username,
-            excerpt: post.content&.truncate(100)
+            excerpt: post.deleted? ? nil : post.content&.truncate(100),
+            is_deleted: post.deleted?
           }
         end
 
@@ -67,11 +68,13 @@ module Api
       end
 
       def related_post(notification)
-        case notification.notifiable
-        when Like, Comment
-          notification.notifiable.post
-        when Repost
-          notification.notifiable.original_post
+        case notification.notifiable_type
+        when 'Post'
+          Post.with_deleted.find_by(id: notification.notifiable_id)
+        when 'Like', 'Comment'
+          notification.notifiable&.post
+        when 'Repost'
+          notification.notifiable&.original_post
         end
       end
     end

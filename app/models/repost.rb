@@ -28,10 +28,11 @@ class Repost < ApplicationRecord
   end
 
   def increment_reposts_received_count
-    original_post.user.stat.atomic_increment!(:reposts_received_count)
+    Post.unscoped.find(original_post_id).user.stat.atomic_increment!(:reposts_received_count)
   end
 
   def decrement_reposts_received_count
-    original_post.user.stat.atomic_decrement!(:reposts_received_count)
+    post = Post.unscoped.find_by(id: original_post_id)
+    post&.user&.stat&.atomic_decrement!(:reposts_received_count)
   end
 end

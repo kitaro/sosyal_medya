@@ -7,7 +7,9 @@ class NotificationService
     'follow'          => "%{actor} started following you",
     'follow_request'  => "%{actor} wants to follow you",
     'follow_accepted' => "%{actor} accepted your follow request",
-    'mention'         => "%{actor} mentioned you"
+    'mention'         => "%{actor} mentioned you",
+    'post_edited'     => "%{actor} edited a post you reposted",
+    'post_deleted'    => "%{actor} deleted a post you reposted"
   }.freeze
 
   def self.notify(recipient:, actor:, notifiable:, type:)
@@ -20,6 +22,17 @@ class NotificationService
       notification_type: type,
       content: TEMPLATES.fetch(type, "%{actor} interacted with you") % { actor: actor.username }
     )
+  end
+
+  # Notify all users who reposted a post (for edit/delete events)
+  def self.notify_reposters(post:, actor:, type:)
+    reposter_ids = post.reposts.pluck(:user_id).uniq
+    reposter_ids.delete(actor.id)
+    return if reposter_ids.empty?
+
+    User.where(id: reposter_ids).find_each do |reposter|
+      notify(recipient: reposter, actor: actor, notifiable: post, type: type)
+    end
   end
 
   # Parse @mentions from text and create notifications

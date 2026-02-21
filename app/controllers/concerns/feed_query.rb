@@ -9,7 +9,7 @@ module FeedQuery
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
              NULL::text AS repost_comment
       FROM posts
-      WHERE posts.user_id = ? AND #{visibility_condition}
+      WHERE posts.deleted_at IS NULL AND posts.user_id = ? AND #{visibility_condition}
     SQL
   end
 
@@ -19,7 +19,8 @@ module FeedQuery
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
              NULL::text AS repost_comment
       FROM posts
-      WHERE (posts.user_id = ?
+      WHERE posts.deleted_at IS NULL
+        AND (posts.user_id = ?
              OR posts.visibility = 'public'
              OR (posts.visibility = 'followers' AND posts.user_id IN (?)))
     SQL
