@@ -31,6 +31,16 @@ class Category < ApplicationRecord
     !system_category?
   end
 
+  # locale'e göre çevrilmiş isim (fallback: name sütunu)
+  def translated_name(locale = I18n.locale)
+    name_translations&.dig(locale.to_s) || name
+  end
+
+  # locale'e göre çevrilmiş açıklama (fallback: description sütunu)
+  def translated_description(locale = I18n.locale)
+    description_translations&.dig(locale.to_s) || description
+  end
+
   def self.find_by_slug_or_id!(param)
     if param.to_s.match?(/\A\d+\z/)
       find(param)

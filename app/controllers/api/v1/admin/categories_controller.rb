@@ -62,7 +62,8 @@ module Api
         private
 
         def category_params
-          params.require(:category).permit(:name, :slug, :description, :icon, :color)
+          params.require(:category).permit(:name, :slug, :description, :icon, :color,
+            name_translations: {}, description_translations: {})
         end
 
         def category_json(category)
@@ -75,6 +76,8 @@ module Api
             color: category.color,
             posts_count: category.posts_count,
             system_category: category.system_category?,
+            name_translations: category.name_translations,
+            description_translations: category.description_translations,
             created_at: category.created_at
           }
         end
