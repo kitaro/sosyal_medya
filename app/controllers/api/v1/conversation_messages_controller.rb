@@ -12,6 +12,15 @@ module Api
           return
         end
 
+        # 1-1 konuşmalarda karşı tarafın DM ayarını kontrol et
+        unless @conversation.is_group
+          other_user = @conversation.participants.where.not(id: current_user.id).first
+          if other_user && !can_dm?(other_user)
+            render json: { error: 'dm_restricted', message: "#{other_user.username} does not accept messages from you" }, status: :forbidden
+            return
+          end
+        end
+
         message = @conversation.messages.build(
           sender: current_user,
           content: message_params[:content],
@@ -21,9 +30,9 @@ module Api
         ActiveRecord::Base.transaction do
           message.save!
 
-          # Görselleri ekle
+          # Görselleri ekle (max 4)
           if message_params[:image_urls].present?
-            Array(message_params[:image_urls]).each_with_index do |url, index|
+            Array(message_params[:image_urls]).first(4).each_with_index do |url, index|
               message.message_images.create!(image_url: url, position: index)
             end
           end
@@ -55,7 +64,9 @@ module Api
       private
 
       def set_conversation
-        @conversation = Conversation.for_user(current_user).find(params[:conversation_id])
+        @conversation = Conversation.for_user(current_user)
+                                     .includes(conversation_participants: { user: :user_preference })
+                                     .find(params[:conversation_id])
       end
 
       def message_params

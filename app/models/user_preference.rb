@@ -23,5 +23,7 @@ class UserPreference < ApplicationRecord
     self.sms_notifications = false if sms_notifications.nil?
     self.show_online_status = true if show_online_status.nil?
     self.allow_tagging = true if allow_tagging.nil?
+    self.show_read_receipts = true if show_read_receipts.nil?
+    self.show_typing_indicator = true if show_typing_indicator.nil?
   end
 end

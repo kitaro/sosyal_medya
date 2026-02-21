@@ -1,7 +1,7 @@
 module Api
   module V1
     class ConversationsController < ApplicationController
-      before_action :set_conversation, only: [:show, :destroy, :read]
+      before_action :set_conversation, only: [:show, :destroy, :read, :new_messages]
 
       # GET /api/v1/conversations
       def index
@@ -51,7 +51,7 @@ module Api
           return
         end
 
-        target_users = User.active.where(id: user_ids)
+        target_users = User.active.where(id: user_ids).includes(:user_preference)
         if target_users.size != user_ids.size
           render json: { error: 'One or more users not found' }, status: :not_found
           return
@@ -122,6 +122,11 @@ module Api
       def destroy
         participant = @conversation.conversation_participants.find_by(user_id: current_user.id)
 
+        unless participant
+          render json: { error: 'You are not a participant of this conversation' }, status: :forbidden
+          return
+        end
+
         if @conversation.is_group
           # Gruptan ayrıl
           participant.update!(left_at: Time.current)
@@ -152,14 +157,31 @@ module Api
         participant = @conversation.conversation_participants.find_by(user_id: current_user.id)
         participant&.mark_as_read!
 
-        # Diğer katılımcılara okundu bilgisi gönder
-        ConversationChannel.broadcast_to(@conversation, {
-          type: 'read',
-          user_id: current_user.id,
-          read_at: Time.current
-        })
+        # Okundu bilgisini sadece ayar açıksa broadcast et
+        if current_user.preference.show_read_receipts
+          ConversationChannel.broadcast_to(@conversation, {
+            type: 'read',
+            user_id: current_user.id,
+            read_at: Time.current
+          })
+        end
 
         render json: { message: 'Marked as read' }
+      end
+
+      # GET /api/v1/conversations/:id/new_messages?since=<iso_timestamp>
+      # Polling için hafif endpoint — sadece yeni mesajları döndürür
+      def new_messages
+        since = Time.parse(params[:since]) rescue nil
+        return render(json: { messages: [] }) unless since
+
+        msgs = @conversation.messages
+                             .includes(:sender, :message_images, :message_reactions)
+                             .where('messages.created_at > ?', since)
+                             .order(created_at: :asc)
+                             .limit(50)
+
+        render json: { messages: msgs.map { |m| serialize_message(m) } }
       end
 
       # GET /api/v1/conversations/unread_count
@@ -179,23 +201,11 @@ module Api
       private
 
       def set_conversation
-        @conversation = Conversation.for_user(current_user).find(params[:id])
+        @conversation = Conversation.for_user(current_user)
+                                     .includes(conversation_participants: { user: :user_profile })
+                                     .find(params[:id])
       end
 
-      def can_dm?(target_user)
-        setting = target_user.preference.allow_dms_from
-
-        case setting
-        when 'everyone'
-          true
-        when 'following'
-          target_user.following?(current_user)
-        when 'nobody'
-          false
-        else
-          true
-        end
-      end
     end
   end
 end

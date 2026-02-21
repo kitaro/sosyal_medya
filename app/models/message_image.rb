@@ -10,7 +10,9 @@ class MessageImage < ApplicationRecord
     return if image_url.blank?
 
     uri = URI.parse(image_url)
-    return if uri.path&.start_with?('/rails/active_storage/')
+    unless uri.path&.start_with?('/rails/active_storage/')
+      errors.add(:image_url, 'must be an internal URL')
+    end
   rescue URI::InvalidURIError
     errors.add(:image_url, 'is not a valid URL')
   end

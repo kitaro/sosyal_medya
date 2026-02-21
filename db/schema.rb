@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_21_120138) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_21_130001) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -296,6 +296,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_21_120138) do
     t.string "profile_visibility", default: "public"
     t.boolean "push_notifications", default: true
     t.boolean "show_online_status", default: true
+    t.boolean "show_read_receipts", default: true, null: false
+    t.boolean "show_typing_indicator", default: true, null: false
     t.boolean "sms_notifications", default: false
     t.string "theme", default: "light"
     t.string "timezone", default: "UTC"

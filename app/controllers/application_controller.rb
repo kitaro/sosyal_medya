@@ -65,4 +65,20 @@ class ApplicationController < ActionController::API
   def forbidden(_exception = nil)
     render json: { error: "You are not authorized to perform this action" }, status: :forbidden
   end
+
+  # sender, target_user'a DM atabilir mi?
+  def can_dm?(target_user, sender = current_user)
+    setting = target_user.preference.allow_dms_from
+
+    case setting
+    when 'everyone'
+      true
+    when 'following'
+      target_user.following?(sender)
+    when 'nobody'
+      false
+    else
+      true
+    end
+  end
 end

@@ -26,6 +26,8 @@ module Api
         else
           render json: { message: 'Reaction already exists' }, status: :ok
         end
+      rescue ActiveRecord::RecordNotUnique
+        render json: { message: 'Reaction already exists' }, status: :ok
       end
 
       # DELETE /api/v1/messages/:message_id/reactions

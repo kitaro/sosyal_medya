@@ -17,14 +17,6 @@ class Conversation < ApplicationRecord
     participants.where.not(id: user.id)
   end
 
-  def unread_count_for(user)
-    cp = conversation_participants.find { |p| p.user_id == user.id }
-    return 0 unless cp
-
-    last_read = cp.last_read_at || Time.at(0)
-    messages.where('messages.created_at > ?', last_read).where.not(sender_id: user.id).count
-  end
-
   def display_name(current_user)
     return group_name if is_group && group_name.present?
 
