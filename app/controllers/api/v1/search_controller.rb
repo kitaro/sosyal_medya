@@ -66,11 +66,11 @@ module Api
         @posts = @posts.where('content ILIKE ?', "%#{query}%") if query.present?
         @posts = @posts.where(primary_category_id: params[:category_id]) if params[:category_id].present?
 
-        if params[:date_from].present?
-          @posts = @posts.where('posts.created_at >= ?', safe_parse_date(params[:date_from])&.beginning_of_day)
+        if params[:date_from].present? && (date_from = safe_parse_date(params[:date_from]))
+          @posts = @posts.where('posts.created_at >= ?', date_from.beginning_of_day)
         end
-        if params[:date_to].present?
-          @posts = @posts.where('posts.created_at <= ?', safe_parse_date(params[:date_to])&.end_of_day)
+        if params[:date_to].present? && (date_to = safe_parse_date(params[:date_to]))
+          @posts = @posts.where('posts.created_at <= ?', date_to.end_of_day)
         end
 
         @posts = params[:sort] == 'popular' ? @posts.engagement_score : @posts.recent
