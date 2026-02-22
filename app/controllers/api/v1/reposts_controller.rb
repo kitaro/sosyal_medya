@@ -64,7 +64,7 @@ module Api
             message: 'Post reposted',
             repost: repost_json(@repost),
             repost_id: @repost.id,
-            reposts_count: @post.reload.reposts_count
+            reposts_count: @post.reposts_count + 1
           }, status: :created
         else
           render json: { errors: @repost.errors.full_messages }, status: :unprocessable_entity
@@ -88,7 +88,7 @@ module Api
         post = @repost.original_post
         @repost.destroy
 
-        render json: { message: 'Repost deleted', reposts_count: post.reload.reposts_count }
+        render json: { message: 'Repost deleted', reposts_count: post.reposts_count - 1 }
       end
 
       private

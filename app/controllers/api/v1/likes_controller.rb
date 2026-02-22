@@ -18,7 +18,7 @@ module Api
             notifiable_type: 'Like', notifiable_id: @like.id, type: 'like'
           )
 
-          render json: { message: 'Post liked', likes_count: @post.reload.likes_count }, status: :created
+          render json: { message: 'Post liked', likes_count: @post.likes_count + 1 }, status: :created
         else
           render json: { error: 'Already liked' }, status: :unprocessable_entity
         end
@@ -30,7 +30,7 @@ module Api
         @like = current_user.likes.find_by!(post: @post)
 
         @like.destroy
-        render json: { message: 'Post unliked', likes_count: @post.reload.likes_count }
+        render json: { message: 'Post unliked', likes_count: @post.likes_count - 1 }
       end
     end
   end
