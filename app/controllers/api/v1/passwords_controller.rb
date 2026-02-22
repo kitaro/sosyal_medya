@@ -23,9 +23,6 @@ module Api
           country: get_country_from_ip(request.remote_ip)
         )
 
-        # Send password reset email with raw_token
-        # UserMailer.password_reset(@user, raw_token).deliver_later
-
         render json: { message: 'If the email exists, you will receive password reset instructions.' }
       end
 
@@ -66,8 +63,6 @@ module Api
         if @token.different_country?
           Rails.logger.warn "Suspicious password reset: Token created in #{@token.created_country}, used in #{@token.used_country}"
 
-          # Send alert email
-          # UserMailer.suspicious_password_reset(@token.user, @token).deliver_later
         end
 
         # Update password

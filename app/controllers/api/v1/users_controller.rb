@@ -121,9 +121,6 @@ module Api
             country: get_country_from_ip(request.remote_ip)
           )
 
-          # Send verification email
-          # UserMailer.verification_email(@user, token.token).deliver_later
-
           render json: {
             message: I18n.t('verification.user_created'),
             user: serialize_user_full(@user)

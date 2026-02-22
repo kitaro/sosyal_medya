@@ -8,12 +8,20 @@ class Message < ApplicationRecord
   validates :content, presence: true, if: -> { message_type == 'text' }
   validates :content, length: { maximum: 5000 }, allow_nil: true
   validates :message_type, inclusion: { in: %w[text image system] }
+  validate :sender_must_be_participant
 
   scope :recent, -> { order(created_at: :desc) }
 
   after_create :touch_conversation
 
   private
+
+  def sender_must_be_participant
+    return unless conversation && sender_id
+    unless conversation.conversation_participants.where(user_id: sender_id, left_at: nil).exists?
+      errors.add(:sender, "must be an active participant of the conversation")
+    end
+  end
 
   def touch_conversation
     conversation.update_column(:last_message_at, created_at)

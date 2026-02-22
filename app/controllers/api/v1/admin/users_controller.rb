@@ -48,9 +48,6 @@ module Api
           # Log admin action
           log_admin_action('suspend_user', @user)
 
-          # Send notification to user
-          # UserMailer.account_suspended(@user, params[:reason]).deliver_later
-
           render json: {
             message: 'User suspended successfully',
             user: admin_user_json(@user)
@@ -64,9 +61,6 @@ module Api
 
           # Log admin action
           log_admin_action('activate_user', @user)
-
-          # Send notification to user
-          # UserMailer.account_activated(@user).deliver_later
 
           render json: {
             message: 'User activated successfully',

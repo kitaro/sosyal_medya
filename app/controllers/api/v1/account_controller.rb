@@ -60,12 +60,6 @@ module Api
           country: get_country_from_ip(request.remote_ip)
         )
 
-        # Yeni e-postaya doğrulama maili gönder
-        # UserMailer.email_change_verification(current_user, new_email, raw_token).deliver_later
-
-        # Eski e-postaya bildirim gönder
-        # UserMailer.email_change_notification(current_user).deliver_later
-
         render json: {
           message: I18n.t('account.email_change_sent'),
           pending_email: new_email

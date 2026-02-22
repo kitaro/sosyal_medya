@@ -33,9 +33,6 @@ module Api
           # Log suspicious activity
           Rails.logger.warn "Suspicious email verification: Token created in #{@token.created_country}, used in #{@token.used_country}"
 
-          # Send alert email to user
-          # UserMailer.suspicious_verification(@token.user, @token).deliver_later
-
           render json: {
             warning: I18n.t('verification.suspicious'),
             verified: true
@@ -96,9 +93,6 @@ module Api
 
         # Cooldown takibi: updated_at'i şimdiye güncelle
         token.touch
-
-        # Send verification email
-        # UserMailer.verification_email(@user, token.token).deliver_later
 
         render json: { message: I18n.t('verification.resent') }
       end

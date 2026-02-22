@@ -1,6 +1,8 @@
 class Conversation < ApplicationRecord
   belongs_to :created_by, class_name: 'User'
 
+  validates :group_name, length: { maximum: 100 }, allow_nil: true
+
   has_many :conversation_participants, dependent: :destroy
   has_many :participants, through: :conversation_participants, source: :user
   has_many :messages, dependent: :destroy
