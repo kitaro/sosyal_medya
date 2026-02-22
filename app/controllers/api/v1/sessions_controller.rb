@@ -42,6 +42,7 @@ module Api
                 id: @user.id,
                 username: @user.username,
                 email: @user.email,
+                is_admin: @user.is_admin,
                 profile: {
                   full_name: @user.profile&.full_name,
                   bio: @user.profile&.bio,
@@ -87,6 +88,7 @@ module Api
             id: current_user.id,
             username: current_user.username,
             email: current_user.email,
+            is_admin: current_user.is_admin,
             profile: current_user.profile,
             stats: current_user.stat,
             preferences: current_user.preference,

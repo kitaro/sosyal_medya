@@ -20,6 +20,16 @@ module Api
                          else
                            "#{target.class.name.downcase} #{target.id}"
                          end
+
+          AdminActionLog.create(
+            admin_user: current_user,
+            action: action,
+            target_type: target.class.name,
+            target_id: target.id,
+            target_label: target_label,
+            ip_address: request.remote_ip
+          )
+
           Rails.logger.info "[ADMIN] #{current_user.username} performed #{action} on #{target_label}"
         end
       end

@@ -7,16 +7,47 @@ module Api
           @users = User.includes(:user_profile, :user_stat)
                       .order(created_at: :desc)
                       .page(params[:page])
-                      .per(50)
+                      .per(20)
 
           # Filters
           @users = @users.where(account_status: params[:status]) if params[:status].present?
           @users = @users.where(email_verified: params[:verified]) if params[:verified].present?
-          @users = @users.where('username ILIKE ?', "%#{params[:search]}%") if params[:search].present?
+          @users = @users.where('username ILIKE ? OR email ILIKE ?', "%#{params[:search]}%", "%#{params[:search]}%") if params[:search].present?
 
           render json: {
             users: @users.map { |u| admin_user_json(u) },
             meta: pagination_meta(@users)
+          }
+        end
+
+        # GET /api/v1/admin/users/stats
+        def stats
+          user_counts = ActiveRecord::Base.connection.select_one(<<~SQL).symbolize_keys
+            SELECT
+              COUNT(*) AS total,
+              COUNT(*) FILTER (WHERE account_status = 'active') AS active,
+              COUNT(*) FILTER (WHERE account_status = 'suspended') AS suspended,
+              COUNT(*) FILTER (WHERE account_status = 'deleted') AS deleted,
+              COUNT(*) FILTER (WHERE email_verified = true) AS verified,
+              COUNT(*) FILTER (WHERE email_verified = false) AS unverified
+            FROM users
+          SQL
+
+          growth = ActiveRecord::Base.connection.select_one(
+            ActiveRecord::Base.sanitize_sql_array([<<~SQL, Time.current - 7.days, Time.current - 30.days])
+              SELECT
+                COUNT(*) FILTER (WHERE created_at > ?) AS last_7_days,
+                COUNT(*) FILTER (WHERE created_at > ?) AS last_30_days
+              FROM users
+            SQL
+          )
+
+          render json: {
+            users: user_counts,
+            growth: {
+              last_7_days: growth['last_7_days'].to_i,
+              last_30_days: growth['last_30_days'].to_i
+            }
           }
         end
 
@@ -31,6 +62,84 @@ module Api
             preferences: @user.preference,
             login_history: recent_login_logs(@user),
             activity: user_activity(@user)
+          }
+        end
+
+        # GET /api/v1/admin/users/:id/posts
+        def posts
+          @user = User.find(params[:id])
+          @posts = @user.posts
+                       .with_deleted
+                       .includes(:primary_category)
+                       .order(created_at: :desc)
+                       .page(params[:page])
+                       .per(20)
+
+          render json: {
+            posts: @posts.map { |post|
+              {
+                id: post.id,
+                short_code: post.short_code,
+                username: @user.username,
+                content: post.content&.truncate(120),
+                visibility: post.visibility,
+                likes_count: post.likes_count,
+                comments_count: post.comments_count,
+                is_deleted: post.deleted?,
+                created_at: post.created_at,
+                category: post.primary_category&.name
+              }
+            },
+            meta: pagination_meta(@posts)
+          }
+        end
+
+        # GET /api/v1/admin/users/:id/comments
+        def comments
+          @user = User.find(params[:id])
+          @comments = @user.comments
+                          .includes(post: :user)
+                          .order(created_at: :desc)
+                          .page(params[:page])
+                          .per(20)
+
+          render json: {
+            comments: @comments.map { |comment|
+              {
+                id: comment.id,
+                body: comment.content&.truncate(120),
+                post_id: comment.post_id,
+                post_content: comment.post&.content&.truncate(80),
+                post_short_code: comment.post&.short_code,
+                post_username: comment.post&.user&.username,
+                created_at: comment.created_at
+              }
+            },
+            meta: pagination_meta(@comments)
+          }
+        end
+
+        # GET /api/v1/admin/users/:id/categories
+        def categories
+          @user = User.find(params[:id])
+          @categories = @user.categories
+                            .order(created_at: :desc)
+                            .page(params[:page])
+                            .per(20)
+
+          render json: {
+            categories: @categories.map { |cat|
+              {
+                id: cat.id,
+                name: cat.name,
+                slug: cat.slug,
+                color: cat.color,
+                posts_count: cat.posts_count,
+                is_public: cat.is_public,
+                created_at: cat.created_at
+              }
+            },
+            meta: pagination_meta(@categories)
           }
         end
 
@@ -166,12 +275,19 @@ module Api
               user.id, user.id
             ])
           )
+          total_engagement = stat.likes_received_count + counts['total_comments'].to_i + stat.reposts_received_count
+          followers = [stat.followers_count, 1].max
+          engagement_rate = (total_engagement.to_f / followers * 100).round(2)
+
           {
             total_posts: stat.posts_count,
             total_comments: counts['total_comments'].to_i,
             total_likes_given: counts['total_likes_given'].to_i,
             total_likes_received: stat.likes_received_count,
-            total_reposts: stat.reposts_received_count
+            total_reposts: stat.reposts_received_count,
+            total_categories: user.categories.count,
+            total_engagement: total_engagement,
+            engagement_rate: engagement_rate
           }
         end
 

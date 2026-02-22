@@ -7,7 +7,7 @@ module Api
           @posts = Post.with_deleted.includes(:user, :primary_category)
                       .order(created_at: :desc)
                       .page(params[:page])
-                      .per(50)
+                      .per(20)
 
           # Filters
           @posts = @posts.where(visibility: params[:visibility]) if params[:visibility].present?
@@ -31,6 +31,42 @@ module Api
           }
         end
 
+        # GET /api/v1/admin/posts/stats
+        def stats
+          post_counts = ActiveRecord::Base.connection.select_one(<<~SQL).symbolize_keys
+            SELECT
+              COUNT(*) AS total,
+              COUNT(*) FILTER (WHERE visibility = 'public') AS public,
+              COUNT(*) FILTER (WHERE visibility = 'followers') AS followers_only,
+              COUNT(*) FILTER (WHERE visibility = 'private') AS private
+            FROM posts
+          SQL
+
+          engagement = ActiveRecord::Base.connection.select_one(<<~SQL)
+            SELECT
+              (SELECT COUNT(*) FROM likes) AS total_likes,
+              (SELECT COUNT(*) FROM comments) AS total_comments,
+              (SELECT COUNT(*) FROM reposts) AS total_reposts,
+              (SELECT COUNT(*) FROM bookmarks) AS total_bookmarks
+          SQL
+
+          total_posts = post_counts[:total].to_i
+          total_likes = engagement['total_likes'].to_i
+          total_comments = engagement['total_comments'].to_i
+
+          render json: {
+            posts: post_counts,
+            engagement: {
+              total_likes: total_likes,
+              total_comments: total_comments,
+              total_reposts: engagement['total_reposts'].to_i,
+              total_bookmarks: engagement['total_bookmarks'].to_i,
+              avg_likes_per_post: total_posts > 0 ? (total_likes.to_f / total_posts).round(2) : 0,
+              avg_comments_per_post: total_posts > 0 ? (total_comments.to_f / total_posts).round(2) : 0
+            }
+          }
+        end
+
         # DELETE /api/v1/admin/posts/:id/remove
         def remove
           @post = Post.with_deleted.find(params[:id])
@@ -43,6 +79,37 @@ module Api
           @post.soft_delete!
 
           render json: { message: 'Post removed successfully' }
+        end
+
+        # DELETE /api/v1/admin/posts/bulk_remove
+        def bulk_remove
+          ids = params[:ids]
+          return render(json: { error: 'No IDs provided' }, status: :bad_request) if ids.blank?
+
+          posts = Post.with_deleted.where(id: ids)
+          removed_count = 0
+
+          posts.each do |post|
+            log_admin_action('remove_post', post)
+            post.soft_delete!
+            removed_count += 1
+          end
+
+          render json: { message: "#{removed_count} posts removed successfully", removed_count: removed_count }
+        end
+
+        # DELETE /api/v1/admin/comments/:id
+        def remove_comment
+          @comment = Comment.find(params[:id])
+          post = @comment.post
+
+          log_admin_action('remove_comment', @comment)
+
+          @comment.destroy!
+
+          post&.update_columns(comments_count: post.comments.count)
+
+          render json: { message: 'Comment removed successfully' }
         end
 
         # PATCH /api/v1/admin/posts/:id
@@ -70,6 +137,7 @@ module Api
         def admin_post_json(post, detailed: false)
           data = {
             id: post.id,
+            short_code: post.short_code,
             content: post.content.truncate(200),
             visibility: post.visibility,
             likes_count: post.likes_count,

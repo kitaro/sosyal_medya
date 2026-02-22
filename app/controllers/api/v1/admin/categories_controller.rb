@@ -2,6 +2,47 @@ module Api
   module V1
     module Admin
       class CategoriesController < BaseController
+        # GET /api/v1/admin/categories
+        def index
+          @categories = Category.includes(:user)
+                               .order(created_at: :desc)
+
+          # Filters
+          if params[:type] == 'system'
+            @categories = @categories.system
+          elsif params[:type] == 'user'
+            @categories = @categories.user_created
+          end
+
+          @categories = @categories.where('name ILIKE ?', "%#{params[:search]}%") if params[:search].present?
+
+          @categories = @categories.page(params[:page]).per(20)
+
+          render json: {
+            categories: @categories.map { |cat| category_json(cat).merge(creator: cat.user ? { id: cat.user.id, username: cat.user.username } : nil) },
+            meta: pagination_meta(@categories)
+          }
+        end
+
+        # GET /api/v1/admin/categories/stats
+        def stats
+          counts = ActiveRecord::Base.connection.select_one(<<~SQL).symbolize_keys
+            SELECT
+              COUNT(*) AS total,
+              COUNT(*) FILTER (WHERE user_id IS NULL) AS system,
+              COUNT(*) FILTER (WHERE user_id IS NOT NULL) AS user_created,
+              COALESCE(SUM(posts_count), 0) AS total_posts
+            FROM categories
+          SQL
+
+          top_category = Category.order(posts_count: :desc).first
+
+          render json: {
+            categories: counts,
+            top_category: top_category ? { name: top_category.name, posts_count: top_category.posts_count } : nil
+          }
+        end
+
         # POST /api/v1/admin/categories
         def create
           @category = Category.new(category_params.merge(user_id: nil))
@@ -43,20 +84,29 @@ module Api
         def destroy
           @category = Category.find(params[:id])
 
-          unless @category.system_category?
-            render json: { error: 'Can only delete system categories' }, status: :forbidden
-            return
+          # Reassign posts to "Genel" if this category is used as primary_category
+          if @category.posts.exists?
+            default_category = Category.find_by(slug: 'genel')
+            if default_category && default_category.id != @category.id
+              reassigned_count = @category.posts.count
+              @category.posts.update_all(primary_category_id: default_category.id)
+              Category.reset_counters(default_category.id, :posts)
+            else
+              render json: { error: 'Cannot delete: no default category to reassign posts' }, status: :unprocessable_entity
+              return
+            end
           end
 
-          if @category.posts.exists?
-            render json: { error: 'Cannot delete category with existing posts' }, status: :unprocessable_entity
-            return
-          end
+          # Clean up post_categories junction records
+          @category.post_categories.destroy_all
 
           log_admin_action('delete_category', @category)
           @category.destroy
 
-          render json: { message: 'Category deleted successfully' }
+          render json: {
+            message: 'Category deleted successfully',
+            reassigned_posts: reassigned_count || 0
+          }
         end
 
         private

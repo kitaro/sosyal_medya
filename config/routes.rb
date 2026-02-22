@@ -160,7 +160,13 @@ Rails.application.routes.draw do
       # Admin Routes (with authentication middleware)
       namespace :admin do
         resources :users do
+          collection do
+            get 'stats'
+          end
           member do
+            get 'posts'
+            get 'comments'
+            get 'categories'
             post 'suspend'
             post 'activate'
             delete 'delete_account'
@@ -168,12 +174,24 @@ Rails.application.routes.draw do
         end
 
         resources :posts do
+          collection do
+            get 'stats'
+            delete 'bulk_remove'
+          end
           member do
             delete 'remove'
           end
         end
 
-        resources :categories, only: [:create, :update, :destroy]
+        delete 'comments/:id', to: 'posts#remove_comment', as: :remove_comment
+
+        resources :categories, only: [:index, :create, :update, :destroy] do
+          collection do
+            get 'stats'
+          end
+        end
+
+        resources :action_logs, only: [:index]
 
         get 'dashboard', to: 'dashboard#index'
         get 'stats', to: 'dashboard#stats'
