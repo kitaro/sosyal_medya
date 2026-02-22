@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_200152) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_22_200153) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -68,6 +68,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_200152) do
     t.index ["collection_name"], name: "index_bookmarks_on_collection_name"
     t.index ["created_at"], name: "index_bookmarks_on_created_at"
     t.index ["post_id"], name: "index_bookmarks_on_post_id"
+    t.index ["user_id", "created_at"], name: "idx_bookmarks_user_created", order: { created_at: :desc }
     t.index ["user_id", "post_id", "collection_name"], name: "index_bookmarks_on_user_post_collection_not_null", unique: true, where: "(collection_name IS NOT NULL)"
     t.index ["user_id", "post_id"], name: "index_bookmarks_on_user_post_null_collection", unique: true, where: "(collection_name IS NULL)"
     t.index ["user_id"], name: "index_bookmarks_on_user_id"
@@ -140,6 +141,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_200152) do
     t.datetime "last_message_at"
     t.datetime "updated_at", null: false
     t.index ["created_by_id"], name: "index_conversations_on_created_by_id"
+    t.index ["is_group"], name: "idx_conversations_is_group"
     t.index ["last_message_at"], name: "index_conversations_on_last_message_at", order: :desc
   end
 
@@ -303,6 +305,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_200152) do
     t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable_type_and_reportable_id"
     t.index ["reporter_id", "reportable_type", "reportable_id"], name: "idx_reports_unique_per_user", unique: true
     t.index ["reporter_id"], name: "index_reports_on_reporter_id"
+    t.index ["resolved_by_id"], name: "idx_reports_resolved_by"
     t.index ["resolved_by_id"], name: "index_reports_on_resolved_by_id"
     t.index ["status"], name: "index_reports_on_status"
   end

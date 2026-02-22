@@ -95,7 +95,7 @@ module Api
         conversation.reload
 
         render json: {
-          conversation: serialize_conversation_detail(conversation, current_user)
+          conversation: serialize_conversation_detail(conversation, current_user, unread_count: 0)
         }, status: :created
       end
 
@@ -112,7 +112,7 @@ module Api
         participant&.mark_as_read!
 
         render json: {
-          conversation: serialize_conversation_detail(@conversation, current_user),
+          conversation: serialize_conversation_detail(@conversation, current_user, unread_count: 0),
           messages: messages.map { |m| serialize_message(m) },
           meta: pagination_meta(messages)
         }

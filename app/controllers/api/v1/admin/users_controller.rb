@@ -2,6 +2,11 @@ module Api
   module V1
     module Admin
       class UsersController < BaseController
+        before_action :set_admin_user, only: [
+          :show, :posts, :comments, :categories, :reports, :warnings,
+          :suspend, :activate, :restore, :delete_account, :update
+        ]
+
         # GET /api/v1/admin/users
         def index
           @users = User.includes(:user_profile, :user_stat)
@@ -71,7 +76,6 @@ module Api
 
         # GET /api/v1/admin/users/:id
         def show
-          @user = User.includes(:user_profile, :user_stat, :user_preference).find(params[:id])
 
           reports_count = Report.where(reportable: @user).count
           pending_reports = Report.where(reportable: @user, status: 'pending').count
@@ -90,7 +94,6 @@ module Api
 
         # GET /api/v1/admin/users/:id/posts
         def posts
-          @user = User.find(params[:id])
           @posts = @user.posts
                        .with_deleted
                        .includes(:primary_category, :categories)
@@ -121,7 +124,6 @@ module Api
 
         # GET /api/v1/admin/users/:id/comments
         def comments
-          @user = User.find(params[:id])
           @comments = @user.comments
                           .includes(post: :user)
                           .order(created_at: :desc)
@@ -150,7 +152,6 @@ module Api
 
         # GET /api/v1/admin/users/:id/categories
         def categories
-          @user = User.find(params[:id])
           @categories = @user.categories
                             .order(created_at: :desc)
                             .page(params[:page])
@@ -174,7 +175,6 @@ module Api
 
         # GET /api/v1/admin/users/:id/reports
         def reports
-          @user = User.find(params[:id])
           @reports = Report.where(reportable: @user)
                           .includes(:reporter, :resolved_by)
                           .order(created_at: :desc)
@@ -188,7 +188,6 @@ module Api
 
         # GET /api/v1/admin/users/:id/warnings
         def warnings
-          @user = User.find(params[:id])
           @warnings = @user.warnings
                           .includes(:warned_by)
                           .order(created_at: :desc)
@@ -202,7 +201,6 @@ module Api
 
         # POST /api/v1/admin/users/:id/suspend
         def suspend
-          @user = User.find(params[:id])
 
           if @user.admin?
             render json: { error: 'Cannot suspend admin users' }, status: :forbidden
@@ -223,7 +221,6 @@ module Api
 
         # POST /api/v1/admin/users/:id/activate
         def activate
-          @user = User.find(params[:id])
           @user.update!(account_status: 'active', suspended_until: nil)
 
           # Log admin action
@@ -237,7 +234,6 @@ module Api
 
         # POST /api/v1/admin/users/:id/restore
         def restore
-          @user = User.find(params[:id])
 
           unless @user.account_status == 'deleted'
             render json: { error: 'User is not deleted' }, status: :unprocessable_entity
@@ -256,7 +252,6 @@ module Api
 
         # DELETE /api/v1/admin/users/:id/delete_account
         def delete_account
-          @user = User.find(params[:id])
 
           if @user.admin?
             render json: { error: 'Cannot delete admin users' }, status: :forbidden
@@ -277,7 +272,6 @@ module Api
 
         # PATCH /api/v1/admin/users/:id
         def update
-          @user = User.find(params[:id])
 
           if @user.update(admin_user_params)
             log_admin_action('update_user', @user)
@@ -292,6 +286,10 @@ module Api
         end
 
         private
+
+        def set_admin_user
+          @user = User.includes(:user_profile, :user_stat, :user_preference).find(params[:id])
+        end
 
         def admin_user_params
           params.require(:user).permit(:email, :username, :email_verified, :account_status)
@@ -377,8 +375,9 @@ module Api
           counts = ActiveRecord::Base.connection.select_one(
             ActiveRecord::Base.sanitize_sql_array([
               "SELECT (SELECT COUNT(*) FROM comments WHERE user_id = ?) AS total_comments,
-                      (SELECT COUNT(*) FROM likes WHERE user_id = ?) AS total_likes_given",
-              user.id, user.id
+                      (SELECT COUNT(*) FROM likes WHERE user_id = ?) AS total_likes_given,
+                      (SELECT COUNT(*) FROM categories WHERE user_id = ?) AS total_categories",
+              user.id, user.id, user.id
             ])
           )
           total_engagement = stat.likes_received_count + counts['total_comments'].to_i + stat.reposts_received_count
@@ -391,7 +390,7 @@ module Api
             total_likes_given: counts['total_likes_given'].to_i,
             total_likes_received: stat.likes_received_count,
             total_reposts: stat.reposts_received_count,
-            total_categories: user.categories.count,
+            total_categories: counts['total_categories'].to_i,
             total_engagement: total_engagement,
             engagement_rate: engagement_rate
           }

@@ -16,9 +16,9 @@ module ConversationSerializer
     }
   end
 
-  def serialize_conversation_detail(conversation, current_user)
+  def serialize_conversation_detail(conversation, current_user, unread_count: nil)
     last_msg = conversation.messages.order(created_at: :desc).first
-    data = serialize_conversation(conversation, current_user).merge(
+    data = serialize_conversation(conversation, current_user, unread_count: unread_count).merge(
       created_by_id: conversation.created_by_id,
       created_at: conversation.created_at,
       last_message: last_msg ? serialize_message_compact(last_msg) : nil
