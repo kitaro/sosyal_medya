@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_22_210933) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -302,6 +302,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_210000) do
   create_table "reports", force: :cascade do |t|
     t.text "admin_note"
     t.datetime "created_at", null: false
+    t.text "description"
     t.string "reason", null: false
     t.bigint "reportable_id", null: false
     t.string "reportable_type", null: false

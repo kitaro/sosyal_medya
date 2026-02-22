@@ -8,7 +8,8 @@ module Api
 
         report = current_user.submitted_reports.build(
           reportable: reportable,
-          reason: params[:reason]
+          reason: params[:reason],
+          description: params[:description]&.strip&.first(500)
         )
 
         if report.save

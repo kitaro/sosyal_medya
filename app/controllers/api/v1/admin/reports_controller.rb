@@ -193,6 +193,7 @@ module Api
           {
             id: report.id,
             reason: report.reason,
+            description: report.description,
             status: report.status,
             reporter: {
               id: report.reporter.id,
