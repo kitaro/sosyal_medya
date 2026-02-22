@@ -8,6 +8,7 @@ class Category < ApplicationRecord
   validates :name, presence: true, length: { maximum: 50 },
                    uniqueness: { scope: :user_id, case_sensitive: false, message: "already exists" }
   validates :slug, presence: true, length: { maximum: 100 }, uniqueness: { case_sensitive: false }, format: { with: /\A[a-zA-Z0-9_-]+\z/, message: "only allows letters, numbers, hyphens, and underscores" }
+  validates :description, length: { maximum: 500 }, allow_blank: true
   validates :color, format: { with: /\A#[0-9A-Fa-f]{6}\z/, message: "must be a valid hex color" }, allow_blank: true
 
   # System categories (user_id is NULL)
