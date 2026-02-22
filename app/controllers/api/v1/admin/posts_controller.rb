@@ -4,7 +4,7 @@ module Api
       class PostsController < BaseController
         # GET /api/v1/admin/posts
         def index
-          @posts = Post.with_deleted.includes(:user, :primary_category)
+          @posts = Post.with_deleted.includes(:user, :primary_category, :categories)
 
           # Filters
           if params[:visibility].present? && %w[public followers private].include?(params[:visibility])
@@ -83,6 +83,36 @@ module Api
           }
         end
 
+        # GET /api/v1/admin/posts/:id/comments
+        def comments
+          @post = Post.with_deleted.find(params[:id])
+          @comments = @post.comments
+                          .includes(user: :user_profile)
+                          .order(created_at: :desc)
+                          .page(params[:page])
+                          .per(20)
+
+          render json: {
+            comments: @comments.map { |c| admin_comment_json(c) },
+            meta: pagination_meta(@comments)
+          }
+        end
+
+        # GET /api/v1/admin/posts/:id/reposts
+        def reposts
+          @post = Post.with_deleted.find(params[:id])
+          @reposts = @post.reposts
+                         .includes(user: :user_profile)
+                         .order(created_at: :desc)
+                         .page(params[:page])
+                         .per(20)
+
+          render json: {
+            reposts: @reposts.map { |r| admin_repost_json(r) },
+            meta: pagination_meta(@reposts)
+          }
+        end
+
         # DELETE /api/v1/admin/posts/:id/remove
         def remove
           @post = Post.with_deleted.find(params[:id])
@@ -95,6 +125,21 @@ module Api
           @post.soft_delete!
 
           render json: { message: 'Post removed successfully' }
+        end
+
+        # POST /api/v1/admin/posts/:id/restore
+        def restore
+          @post = Post.with_deleted.find(params[:id])
+
+          unless @post.deleted?
+            render json: { error: 'Post is not deleted' }, status: :unprocessable_entity
+            return
+          end
+
+          log_admin_action('restore_post', @post)
+          @post.update_columns(deleted_at: nil)
+
+          render json: { message: 'Post restored successfully', post: admin_post_json(@post.reload) }
         end
 
         # DELETE /api/v1/admin/posts/bulk_remove
@@ -164,6 +209,7 @@ module Api
             likes_count: post.likes_count,
             comments_count: post.comments_count,
             reposts_count: post.reposts_count,
+            is_deleted: post.deleted?,
             created_at: post.created_at,
             user: {
               id: post.user.id,
@@ -172,15 +218,17 @@ module Api
             },
             category: {
               id: post.primary_category.id,
-              name: post.primary_category.name
-            }
+              name: post.primary_category.name,
+              system: post.primary_category.system_category?
+            },
+            additional_categories: post.categories.map { |c| { id: c.id, name: c.name, system: c.system_category? } }
           }
 
           if detailed
             data[:full_content] = post.content
             data[:images] = post.post_images.map { |img| { url: img.image_url } }
             data[:media] = post.post_media.map { |m| { type: m.media_type, url: m.media_url } }
-            data[:additional_categories] = post.categories.map { |c| { id: c.id, name: c.name } }
+            data[:additional_categories] = post.categories.map { |c| { id: c.id, name: c.name, system: c.system_category? } }
           end
 
           data
@@ -205,6 +253,32 @@ module Api
             has_media: media.any?,
             media_count: media.size,
             total_categories: post.categories.size + 1
+          }
+        end
+
+        def admin_repost_json(repost)
+          {
+            id: repost.id,
+            comment: repost.comment,
+            user: {
+              id: repost.user.id,
+              username: repost.user.username,
+              email: repost.user.email
+            },
+            created_at: repost.created_at
+          }
+        end
+
+        def admin_comment_json(comment)
+          {
+            id: comment.id,
+            body: comment.content,
+            user: {
+              id: comment.user.id,
+              username: comment.user.username,
+              email: comment.user.email
+            },
+            created_at: comment.created_at
           }
         end
 

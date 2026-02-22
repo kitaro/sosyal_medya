@@ -88,7 +88,7 @@ module Api
           @user = User.find(params[:id])
           @posts = @user.posts
                        .with_deleted
-                       .includes(:primary_category)
+                       .includes(:primary_category, :categories)
                        .order(created_at: :desc)
                        .page(params[:page])
                        .per(20)
@@ -106,7 +106,8 @@ module Api
                 reposts_count: post.reposts_count,
                 is_deleted: post.deleted?,
                 created_at: post.created_at,
-                category: post.primary_category&.name
+                category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, system: post.primary_category.system_category? } : nil,
+                additional_categories: post.categories.map { |c| { id: c.id, name: c.name, system: c.system_category? } }
               }
             },
             meta: pagination_meta(@posts)
