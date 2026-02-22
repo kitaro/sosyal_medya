@@ -5,14 +5,24 @@ module Api
         # GET /api/v1/admin/users
         def index
           @users = User.includes(:user_profile, :user_stat)
-                      .order(created_at: :desc)
-                      .page(params[:page])
-                      .per(20)
 
           # Filters
           @users = @users.where(account_status: params[:status]) if params[:status].present?
           @users = @users.where(email_verified: params[:verified]) if params[:verified].present?
           @users = @users.where('username ILIKE ? OR email ILIKE ?', "%#{params[:search]}%", "%#{params[:search]}%") if params[:search].present?
+          @users = @users.where('users.created_at >= ?', Date.parse(params[:date_from]).beginning_of_day) if params[:date_from].present?
+          @users = @users.where('users.created_at <= ?', Date.parse(params[:date_to]).end_of_day) if params[:date_to].present?
+
+          # Sorting
+          @users = case params[:sort_by]
+                   when 'oldest'          then @users.order(created_at: :asc)
+                   when 'most_posts'      then @users.joins(:user_stat).order('user_stats.posts_count DESC, users.created_at DESC')
+                   when 'most_followers'  then @users.joins(:user_stat).order('user_stats.followers_count DESC, users.created_at DESC')
+                   when 'most_engagement' then @users.joins(:user_stat).order(Arel.sql('(user_stats.likes_received_count + user_stats.comments_received_count * 2 + user_stats.reposts_received_count * 3) DESC, users.created_at DESC'))
+                   else @users.order(created_at: :desc) # newest (default)
+                   end
+
+          @users = @users.page(params[:page]).per(20)
 
           render json: {
             users: @users.map { |u| admin_user_json(u) },

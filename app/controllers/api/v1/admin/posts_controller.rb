@@ -5,14 +5,24 @@ module Api
         # GET /api/v1/admin/posts
         def index
           @posts = Post.with_deleted.includes(:user, :primary_category)
-                      .order(created_at: :desc)
-                      .page(params[:page])
-                      .per(20)
 
           # Filters
           @posts = @posts.where(visibility: params[:visibility]) if params[:visibility].present?
           @posts = @posts.where(user_id: params[:user_id]) if params[:user_id].present?
           @posts = @posts.where('content ILIKE ?', "%#{params[:search]}%") if params[:search].present?
+          @posts = @posts.where('posts.created_at >= ?', Date.parse(params[:date_from]).beginning_of_day) if params[:date_from].present?
+          @posts = @posts.where('posts.created_at <= ?', Date.parse(params[:date_to]).end_of_day) if params[:date_to].present?
+
+          # Sorting
+          @posts = case params[:sort_by]
+                   when 'oldest'       then @posts.order(created_at: :asc)
+                   when 'most_liked'   then @posts.order(likes_count: :desc, created_at: :desc)
+                   when 'most_commented' then @posts.order(comments_count: :desc, created_at: :desc)
+                   when 'most_engagement' then @posts.order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC, created_at DESC'))
+                   else @posts.order(created_at: :desc) # newest (default)
+                   end
+
+          @posts = @posts.page(params[:page]).per(20)
 
           render json: {
             posts: @posts.map { |p| admin_post_json(p) },
