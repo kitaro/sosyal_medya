@@ -5,6 +5,8 @@ module Api
       def index
         @post = Post.find_by_short_code_or_id!(params[:post_id])
         @comments = @post.comments
+                        .joins(:user)
+                        .where(users: { account_status: 'active' })
                         .includes(user: :user_profile)
                         .recent
                         .page(params[:page])
@@ -19,6 +21,12 @@ module Api
       # POST /api/v1/posts/:post_id/comments
       def create
         @post = Post.find_by_short_code_or_id!(params[:post_id])
+
+        unless @post.user.account_status == 'active'
+          render json: { error: 'Post not found' }, status: :not_found
+          return
+        end
+
         @comment = current_user.comments.build(comment_params.merge(post: @post))
 
         if @comment.save

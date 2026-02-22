@@ -57,6 +57,25 @@ module Api
 
       # GET /api/v1/users/:id
       def show
+        # Askıya alınmış hesap — sınırlı bilgi göster
+        if @user.account_status == 'suspended'
+          render json: {
+            user: { id: @user.id, username: @user.username },
+            is_suspended: true,
+            is_following: false,
+            follow_requested: false,
+            is_private: false,
+            is_restricted: false,
+            profile: {
+              full_name: @user.profile&.full_name,
+              avatar_url: @user.profile&.avatar_url
+            },
+            stats: { posts_count: 0, followers_count: 0, following_count: 0 },
+            categories: []
+          }
+          return
+        end
+
         is_own = current_user&.id == @user.id
         is_follower = !is_own && current_user&.following?(@user)
         is_private = @user.private_account?
@@ -168,6 +187,8 @@ module Api
       # GET /api/v1/users/:id/followers
       def followers
         @user = User.find_by_username_or_id!(params[:id])
+        return render json: { error: "User not found" }, status: :not_found unless %w[active suspended].include?(@user.account_status)
+        return render json: { followers: [], total: 0, meta: raw_pagination_meta(1, 20, 0) } if @user.account_status == 'suspended'
 
         return if private_profile_restricted?(@user)
 
@@ -188,6 +209,8 @@ module Api
       # GET /api/v1/users/:id/following
       def following
         @user = User.find_by_username_or_id!(params[:id])
+        return render json: { error: "User not found" }, status: :not_found unless %w[active suspended].include?(@user.account_status)
+        return render json: { following: [], total: 0, meta: raw_pagination_meta(1, 20, 0) } if @user.account_status == 'suspended'
 
         return if private_profile_restricted?(@user)
 
@@ -207,6 +230,10 @@ module Api
 
       # GET /api/v1/users/:id/posts
       def posts
+        if @user.account_status == 'suspended'
+          return render json: { posts: [], meta: raw_pagination_meta(1, 20, 0) }
+        end
+
         if @user.private_account? && current_user&.id != @user.id && !current_user&.following?(@user)
           return render json: { posts: [], meta: raw_pagination_meta(1, 20, 0), restricted: true }
         end
@@ -294,6 +321,7 @@ module Api
 
       def set_user
         @user = User.includes(:user_profile, :user_stat, :user_preference).find_by_username_or_id!(params[:id])
+        render json: { error: "User not found" }, status: :not_found if @user.account_status == 'deleted'
       end
 
       def user_params

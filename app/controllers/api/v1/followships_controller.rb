@@ -4,6 +4,12 @@ module Api
       # POST /api/v1/users/:user_id/follow
       def create
         @user = User.find_by_username_or_id!(params[:user_id])
+
+        unless @user.account_status == 'active'
+          render json: { error: 'User not found' }, status: :not_found
+          return
+        end
+
         result = FollowService.follow(follower: current_user, followed: @user)
 
         if result.success?

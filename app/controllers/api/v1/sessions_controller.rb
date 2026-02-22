@@ -3,12 +3,18 @@ module Api
     class SessionsController < ApplicationController
       include GeoLocatable
       skip_before_action :authenticate_user!, only: [:create]
+      skip_before_action :require_active_account!, only: [:create, :me, :destroy]
 
       # POST /api/v1/login
       def create
         @user = User.find_by(email: params[:email])
 
         if @user&.authenticate(params[:password])
+          if @user.account_status == 'deleted'
+            render json: { error: I18n.t('session.account_inactive'), reason: 'account_deleted' }, status: :forbidden
+            return
+          end
+
           if @user.email_verified?
             reset_session
             session[:user_id] = @user.id
@@ -37,12 +43,13 @@ module Api
             @user.stat.record_sign_in(request.remote_ip)
 
             render json: {
-              message: I18n.t('session.logged_in'),
+              message: @user.account_status == 'suspended' ? I18n.t('session.account_suspended') : I18n.t('session.logged_in'),
               user: {
                 id: @user.id,
                 username: @user.username,
                 email: @user.email,
                 is_admin: @user.is_admin,
+                account_status: @user.account_status,
                 profile: {
                   full_name: @user.profile&.full_name,
                   bio: @user.profile&.bio,
@@ -56,7 +63,7 @@ module Api
               }
             }
           else
-            render json: { error: I18n.t('session.verify_email') }, status: :forbidden
+            render json: { error: I18n.t('session.verify_email'), reason: 'email_not_verified' }, status: :forbidden
           end
         else
           # Log failed attempt
@@ -89,6 +96,7 @@ module Api
             username: current_user.username,
             email: current_user.email,
             is_admin: current_user.is_admin,
+            account_status: current_user.account_status,
             profile: current_user.profile,
             stats: current_user.stat,
             preferences: current_user.preference,

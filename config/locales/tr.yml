@@ -5,6 +5,7 @@ tr:
     verify_email: "Lütfen önce e-postanızı doğrulayın"
     invalid_credentials: "Geçersiz e-posta veya şifre"
     account_inactive: "Hesabınız aktif değil"
+    account_suspended: "Hesabınız askıya alındı"
   verification:
     invalid_token: "Geçersiz veya süresi dolmuş bağlantı"
     token_expired: "Bağlantı süresi dolmuş veya zaten kullanılmış"

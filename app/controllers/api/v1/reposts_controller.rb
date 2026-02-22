@@ -11,6 +11,11 @@ module Api
                         .find(params[:id])
         post = @repost.original_post
 
+        unless @repost.user.account_status == 'active' && post.user.account_status == 'active'
+          render json: { error: 'Post not found' }, status: :not_found
+          return
+        end
+
         unless post.visible_to?(current_user)
           render json: { error: 'Post not accessible' }, status: :forbidden
           return
@@ -37,6 +42,12 @@ module Api
       # POST /api/v1/posts/:id/repost
       def create
         @post = Post.find_by_short_code_or_id!(params[:id])
+
+        unless @post.user.account_status == 'active'
+          render json: { error: 'Post not found' }, status: :not_found
+          return
+        end
+
         @repost = current_user.reposts.build(
           original_post: @post,
           comment: params[:comment]

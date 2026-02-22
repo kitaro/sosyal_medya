@@ -25,7 +25,8 @@ module Api
 
       # GET /api/v1/trending/users
       def users
-        @users = User.joins(:user_stat)
+        @users = User.where(account_status: 'active')
+                    .joins(:user_stat)
                     .includes(:user_profile, :user_stat)
                     .order('user_stats.followers_count DESC')
                     .page(params[:page])

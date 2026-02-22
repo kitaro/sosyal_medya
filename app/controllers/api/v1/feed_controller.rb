@@ -8,6 +8,7 @@ module Api
 
       def following
         posts = Post
+          .from_active_users
           .includes(:primary_category, :post_images, :post_media, user: :user_profile)
           .where(user_id: current_user.following.select(:id))
           .where("visibility IN ('public', 'followers')")

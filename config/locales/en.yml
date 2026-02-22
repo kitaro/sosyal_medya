@@ -5,6 +5,7 @@ en:
     verify_email: "Please verify your email first"
     invalid_credentials: "Invalid email or password"
     account_inactive: "Your account is not active"
+    account_suspended: "Your account has been suspended"
   verification:
     invalid_token: "Invalid or expired token"
     token_expired: "Token has expired or already been used"

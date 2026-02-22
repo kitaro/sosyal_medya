@@ -4,6 +4,8 @@ module Api
       # GET /api/v1/notifications
       def index
         @notifications = current_user.notifications_received
+                                    .joins(:actor)
+                                    .where(users: { account_status: 'active' })
                                     .includes(:notifiable, actor: :user_profile)
                                     .recent
                                     .page(params[:page])

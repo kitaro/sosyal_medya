@@ -101,7 +101,7 @@ class User < ApplicationRecord
   end
 
   def unread_notifications_count
-    notifications_received.where(read_at: nil).count
+    notifications_received.joins(:actor).where(users: { account_status: 'active' }).where(read_at: nil).count
   end
 
   def bookmarked?(post)

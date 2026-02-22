@@ -58,6 +58,11 @@ module Api
       def show
         @post = Post.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile).find_by_short_code_or_id!(params[:id])
 
+        unless @post.user.account_status == 'active'
+          render json: { error: "Post not found" }, status: :not_found
+          return
+        end
+
         unless @post.visible_to?(current_user)
           render json: { error: "Post not accessible" }, status: :forbidden
           return

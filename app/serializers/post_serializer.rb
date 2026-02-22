@@ -164,7 +164,8 @@ module PostSerializer
 
   def preload_preview_comments(post_ids)
     return {} if post_ids.blank?
-    Comment.where(post_id: post_ids)
+    Comment.joins(:user)
+           .where(post_id: post_ids, users: { account_status: 'active' })
            .includes(:user)
            .order(created_at: :desc)
            .group_by(&:post_id)

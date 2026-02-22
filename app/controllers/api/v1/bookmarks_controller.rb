@@ -4,6 +4,8 @@ module Api
       # GET /api/v1/bookmarks
       def index
         @bookmarks = current_user.bookmarks
+                                .joins(post: :user)
+                                .where(users: { account_status: 'active' })
                                 .includes(post: [{ user: :user_profile }, :primary_category, :post_images])
                                 .recent
                                 .page(params[:page])
@@ -37,6 +39,12 @@ module Api
       # POST /api/v1/posts/:id/bookmark
       def create
         @post = Post.find_by_short_code_or_id!(params[:id])
+
+        unless @post.user.account_status == 'active'
+          render json: { error: 'Post not found' }, status: :not_found
+          return
+        end
+
         @bookmark = current_user.bookmarks.build(
           post: @post,
           collection_name: params[:collection_name],

@@ -12,7 +12,8 @@ module Api
           return
         end
 
-        @users = User.where('username ILIKE :q OR email ILIKE :q', q: "%#{query}%")
+        @users = User.where(account_status: 'active')
+                    .where('username ILIKE :q OR email ILIKE :q', q: "%#{query}%")
                     .includes(:user_profile, :user_stat, :user_preference)
                     .limit(5)
 
@@ -37,7 +38,8 @@ module Api
       def users
         query = params[:q].to_s.strip.first(100)
 
-        @users = User.joins(:user_profile).includes(:user_profile, :user_stat, :user_preference)
+        @users = User.where(account_status: 'active')
+                    .joins(:user_profile).includes(:user_profile, :user_stat, :user_preference)
 
         if query.present?
           @users = @users.where(

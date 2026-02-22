@@ -9,6 +9,7 @@ module FeedQuery
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
              NULL::text AS repost_comment, NULL::integer AS repost_id
       FROM posts
+      INNER JOIN users ON users.id = posts.user_id AND users.account_status = 'active'
       WHERE posts.deleted_at IS NULL AND posts.user_id = ? AND #{visibility_condition}
     SQL
   end
@@ -19,6 +20,7 @@ module FeedQuery
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
              NULL::text AS repost_comment, NULL::integer AS repost_id
       FROM posts
+      INNER JOIN users ON users.id = posts.user_id AND users.account_status = 'active'
       WHERE posts.deleted_at IS NULL
         AND (posts.user_id = ?
              OR posts.visibility = 'public'
@@ -32,8 +34,9 @@ module FeedQuery
              reposts.user_id AS repost_user_id, users.username AS repost_username,
              reposts.comment AS repost_comment, reposts.id AS repost_id
       FROM reposts
-      INNER JOIN users ON users.id = reposts.user_id
-      INNER JOIN posts ON posts.id = reposts.original_post_id
+      INNER JOIN users ON users.id = reposts.user_id AND users.account_status = 'active'
+      INNER JOIN posts ON posts.id = reposts.original_post_id AND posts.deleted_at IS NULL
+      INNER JOIN users AS post_authors ON post_authors.id = posts.user_id AND post_authors.account_status = 'active'
       WHERE reposts.user_id IN (?)
     SQL
   end

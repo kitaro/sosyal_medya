@@ -10,6 +10,7 @@ class ApplicationController < ActionController::API
 
   before_action :set_locale
   before_action :authenticate_user!
+  before_action :require_active_account!
   after_action :touch_last_seen
 
   rescue_from ActionController::ParameterMissing, with: :bad_request
@@ -44,11 +45,18 @@ class ApplicationController < ActionController::API
       return
     end
 
-    unless current_user.account_status == 'active'
+    if current_user.account_status == 'deleted'
       reset_session
-      render json: { error: I18n.t('session.account_inactive') }, status: :forbidden
+      render json: { error: I18n.t('session.account_inactive'), reason: 'account_deleted' }, status: :forbidden
       return
     end
+  end
+
+  # Suspended kullanıcılar sadece /me ve /logout kullanabilir
+  def require_active_account!
+    return unless current_user&.account_status == 'suspended'
+
+    render json: { error: I18n.t('session.account_suspended'), reason: 'account_suspended' }, status: :forbidden
   end
 
   def touch_last_seen

@@ -19,7 +19,8 @@ class Post < ApplicationRecord
   validates :content, length: { maximum: 5000 }, allow_blank: true
   validates :visibility, inclusion: { in: %w[public followers private] }
 
-  scope :visible_to_public, -> { where(visibility: 'public') }
+  scope :from_active_users, -> { where(user_id: User.where(account_status: 'active').select(:id)) }
+  scope :visible_to_public, -> { from_active_users.where(visibility: 'public') }
   scope :recent, -> { order(created_at: :desc) }
   scope :feed_includes, -> { includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile) }
   # ağırlık sistemi
@@ -50,9 +51,10 @@ class Post < ApplicationRecord
 
   scope :visible_to_user, ->(user) {
     following_ids = Followship.where(follower_id: user.id, status: 'accepted').select(:followed_id)
+    active_user_ids = User.where(account_status: 'active').select(:id)
     where(
-      "posts.visibility = 'public' OR posts.user_id = ? OR (posts.visibility = 'followers' AND posts.user_id IN (?))",
-      user.id, following_ids
+      "(posts.user_id IN (?) OR posts.user_id = ?) AND (posts.visibility = 'public' OR posts.user_id = ? OR (posts.visibility = 'followers' AND posts.user_id IN (?)))",
+      active_user_ids, user.id, user.id, following_ids
     )
   }
 
