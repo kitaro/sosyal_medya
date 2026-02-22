@@ -209,7 +209,8 @@ module Api
             return
           end
 
-          @user.update!(account_status: 'suspended')
+          suspended_until = params[:duration_days].present? ? Time.current + params[:duration_days].to_i.days : nil
+          @user.update!(account_status: 'suspended', suspended_until: suspended_until)
 
           # Log admin action
           log_admin_action('suspend_user', @user)
@@ -223,7 +224,7 @@ module Api
         # POST /api/v1/admin/users/:id/activate
         def activate
           @user = User.find(params[:id])
-          @user.update!(account_status: 'active')
+          @user.update!(account_status: 'active', suspended_until: nil)
 
           # Log admin action
           log_admin_action('activate_user', @user)
@@ -302,6 +303,7 @@ module Api
             username: user.username,
             email: user.email,
             account_status: user.account_status,
+            suspended_until: user.suspended_until,
             email_verified: user.email_verified,
             created_at: user.created_at,
             stats: {

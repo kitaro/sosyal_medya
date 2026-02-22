@@ -53,8 +53,14 @@ class ApplicationController < ActionController::API
   end
 
   # Suspended kullanıcılar sadece /me ve /logout kullanabilir
+  # Süresi dolan askıya almalar otomatik kaldırılır
   def require_active_account!
     return unless current_user&.account_status == 'suspended'
+
+    if current_user.suspended_until.present? && current_user.suspended_until <= Time.current
+      current_user.update!(account_status: 'active', suspended_until: nil)
+      return
+    end
 
     render json: { error: I18n.t('session.account_suspended'), reason: 'account_suspended' }, status: :forbidden
   end

@@ -156,6 +156,10 @@ class User < ApplicationRecord
     @_username_change_info = nil
   end
 
+  def active?
+    account_status == 'active'
+  end
+
   # Admin check - implement based on your needs
   def admin?
     # Option 1: Check email domain

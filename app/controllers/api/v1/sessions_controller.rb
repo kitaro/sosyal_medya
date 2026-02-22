@@ -15,6 +15,11 @@ module Api
             return
           end
 
+          # Auto-unsuspend if suspension has expired
+          if @user.account_status == 'suspended' && @user.suspended_until.present? && @user.suspended_until <= Time.current
+            @user.update!(account_status: 'active', suspended_until: nil)
+          end
+
           if @user.email_verified?
             reset_session
             session[:user_id] = @user.id
@@ -50,6 +55,7 @@ module Api
                 email: @user.email,
                 is_admin: @user.is_admin,
                 account_status: @user.account_status,
+                suspended_until: @user.suspended_until,
                 profile: {
                   full_name: @user.profile&.full_name,
                   bio: @user.profile&.bio,
@@ -97,6 +103,7 @@ module Api
             email: current_user.email,
             is_admin: current_user.is_admin,
             account_status: current_user.account_status,
+            suspended_until: current_user.suspended_until,
             profile: current_user.profile,
             stats: current_user.stat,
             preferences: current_user.preference,
