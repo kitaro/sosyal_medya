@@ -169,6 +169,7 @@ Rails.application.routes.draw do
             get 'categories'
             post 'suspend'
             post 'activate'
+            post 'restore'
             delete 'delete_account'
           end
         end

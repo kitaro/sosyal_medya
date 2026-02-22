@@ -196,6 +196,25 @@ module Api
           }
         end
 
+        # POST /api/v1/admin/users/:id/restore
+        def restore
+          @user = User.find(params[:id])
+
+          unless @user.account_status == 'deleted'
+            render json: { error: 'User is not deleted' }, status: :unprocessable_entity
+            return
+          end
+
+          @user.update!(account_status: 'active')
+
+          log_admin_action('restore_user', @user)
+
+          render json: {
+            message: 'User restored successfully',
+            user: admin_user_json(@user)
+          }
+        end
+
         # DELETE /api/v1/admin/users/:id/delete_account
         def delete_account
           @user = User.find(params[:id])
