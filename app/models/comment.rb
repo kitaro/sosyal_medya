@@ -1,4 +1,6 @@
 class Comment < ApplicationRecord
+  include UserStatCountable
+
   belongs_to :user
   belongs_to :post, counter_cache: true
 
@@ -6,16 +8,5 @@ class Comment < ApplicationRecord
 
   scope :recent, -> { order(created_at: :desc) }
 
-  after_create :increment_comments_received_count
-  after_destroy :decrement_comments_received_count
-
-  private
-
-  def increment_comments_received_count
-    post.user.stat.atomic_increment!(:comments_received_count)
-  end
-
-  def decrement_comments_received_count
-    post.user.stat.atomic_decrement!(:comments_received_count)
-  end
+  counts_user_stat :comments_received_count
 end

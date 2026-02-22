@@ -1,6 +1,7 @@
 module Api
   module V1
     class CategoriesController < ApplicationController
+      include PrivacyCheckable
       skip_before_action :authenticate_user!, only: [:index, :show, :system, :posts]
 
       # GET /api/v1/categories
@@ -52,10 +53,7 @@ module Api
       def show
         @category = Category.includes(:user).find_by_slug_or_id!(params[:id])
 
-        if @category.user_category? && !@category.is_public && current_user&.id != @category.user_id
-          render json: { error: "Category not accessible" }, status: :forbidden
-          return
-        end
+        return if private_category_restricted?(@category)
 
         render json: { category: serialize_category(@category, detailed: true) }
       end
@@ -102,11 +100,7 @@ module Api
       def posts
         @category = Category.find_by_slug_or_id!(params[:id])
 
-        # Gizli kategoriye sadece sahibi erişebilir
-        if @category.user_category? && !@category.is_public && current_user&.id != @category.user_id
-          render json: { error: "Category not accessible" }, status: :forbidden
-          return
-        end
+        return if private_category_restricted?(@category)
 
         base = if @category.system_category?
                  @category.posts

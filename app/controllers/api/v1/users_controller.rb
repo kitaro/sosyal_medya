@@ -3,6 +3,7 @@ module Api
     class UsersController < ApplicationController
       include GeoLocatable
       include FeedQuery
+      include PrivacyCheckable
       skip_before_action :authenticate_user!, only: [ :create, :show, :posts, :check_username, :check_email ]
       before_action :set_user, only: [ :show, :update, :posts ]
 
@@ -168,9 +169,7 @@ module Api
       def followers
         @user = User.find_by_username_or_id!(params[:id])
 
-        if @user.private_account? && current_user&.id != @user.id && !current_user&.following?(@user)
-          return render json: { error: 'This account is private', restricted: true }, status: :forbidden
-        end
+        return if private_profile_restricted?(@user)
 
         @followers = @user.followers
                           .where(followships: { status: "accepted" })
@@ -190,9 +189,7 @@ module Api
       def following
         @user = User.find_by_username_or_id!(params[:id])
 
-        if @user.private_account? && current_user&.id != @user.id && !current_user&.following?(@user)
-          return render json: { error: 'This account is private', restricted: true }, status: :forbidden
-        end
+        return if private_profile_restricted?(@user)
 
         @following = @user.following
                           .where(followships: { status: "accepted" })
@@ -213,6 +210,7 @@ module Api
         if @user.private_account? && current_user&.id != @user.id && !current_user&.following?(@user)
           return render json: { posts: [], meta: raw_pagination_meta(1, 20, 0), restricted: true }
         end
+
 
         page, per_page = sanitize_feed_params
         user_id = @user.id.to_i
