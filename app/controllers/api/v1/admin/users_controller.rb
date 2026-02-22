@@ -7,11 +7,19 @@ module Api
           @users = User.includes(:user_profile, :user_stat)
 
           # Filters
-          @users = @users.where(account_status: params[:status]) if params[:status].present?
-          @users = @users.where(email_verified: params[:verified]) if params[:verified].present?
+          if params[:status].present? && %w[active suspended deleted].include?(params[:status])
+            @users = @users.where(account_status: params[:status])
+          end
+          if params[:verified].present? && %w[true false].include?(params[:verified])
+            @users = @users.where(email_verified: params[:verified])
+          end
           @users = @users.where('username ILIKE ? OR email ILIKE ?', "%#{params[:search]}%", "%#{params[:search]}%") if params[:search].present?
-          @users = @users.where('users.created_at >= ?', Date.parse(params[:date_from]).beginning_of_day) if params[:date_from].present?
-          @users = @users.where('users.created_at <= ?', Date.parse(params[:date_to]).end_of_day) if params[:date_to].present?
+          if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
+            @users = @users.where('users.created_at >= ?', date.beginning_of_day)
+          end
+          if params[:date_to].present? && (date = safe_parse_date(params[:date_to]))
+            @users = @users.where('users.created_at <= ?', date.end_of_day)
+          end
 
           # Sorting
           @users = case params[:sort_by]

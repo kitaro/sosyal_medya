@@ -7,11 +7,17 @@ module Api
           @posts = Post.with_deleted.includes(:user, :primary_category)
 
           # Filters
-          @posts = @posts.where(visibility: params[:visibility]) if params[:visibility].present?
+          if params[:visibility].present? && %w[public followers private].include?(params[:visibility])
+            @posts = @posts.where(visibility: params[:visibility])
+          end
           @posts = @posts.where(user_id: params[:user_id]) if params[:user_id].present?
           @posts = @posts.where('content ILIKE ?', "%#{params[:search]}%") if params[:search].present?
-          @posts = @posts.where('posts.created_at >= ?', Date.parse(params[:date_from]).beginning_of_day) if params[:date_from].present?
-          @posts = @posts.where('posts.created_at <= ?', Date.parse(params[:date_to]).end_of_day) if params[:date_to].present?
+          if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
+            @posts = @posts.where('posts.created_at >= ?', date.beginning_of_day)
+          end
+          if params[:date_to].present? && (date = safe_parse_date(params[:date_to]))
+            @posts = @posts.where('posts.created_at <= ?', date.end_of_day)
+          end
 
           # Sorting
           @posts = case params[:sort_by]
@@ -32,7 +38,7 @@ module Api
 
         # GET /api/v1/admin/posts/:id
         def show
-          @post = Post.with_deleted.includes(:primary_category, :categories, :post_images, :post_media, user: :user_stat).find(params[:id])
+          @post = Post.with_deleted.includes(:primary_category, :categories, :post_images, :post_media, :bookmarks, user: :user_stat).find(params[:id])
 
           render json: {
             post: admin_post_json(@post, detailed: true),
@@ -95,14 +101,18 @@ module Api
         def bulk_remove
           ids = params[:ids]
           return render(json: { error: 'No IDs provided' }, status: :bad_request) if ids.blank?
+          return render(json: { error: 'ids must be an array' }, status: :bad_request) unless ids.is_a?(Array)
+          return render(json: { error: 'Maximum 100 posts at once' }, status: :bad_request) if ids.size > 100
 
           posts = Post.with_deleted.where(id: ids)
           removed_count = 0
 
-          posts.each do |post|
-            log_admin_action('remove_post', post)
-            post.soft_delete!
-            removed_count += 1
+          ActiveRecord::Base.transaction do
+            posts.each do |post|
+              log_admin_action('remove_post', post)
+              post.soft_delete!
+              removed_count += 1
+            end
           end
 
           render json: { message: "#{removed_count} posts removed successfully", removed_count: removed_count }
@@ -115,9 +125,10 @@ module Api
 
           log_admin_action('remove_comment', @comment)
 
-          @comment.destroy!
-
-          post&.update_columns(comments_count: post.comments.count)
+          ActiveRecord::Base.transaction do
+            @comment.destroy!
+            post&.update_columns(comments_count: post.comments.count)
+          end
 
           render json: { message: 'Comment removed successfully' }
         end
@@ -180,7 +191,7 @@ module Api
             total_likes: post.likes_count,
             total_comments: post.comments_count,
             total_reposts: post.reposts_count,
-            total_bookmarks: post.bookmarks.count,
+            total_bookmarks: post.bookmarks.size,
             engagement_rate: calculate_engagement_rate(post)
           }
         end

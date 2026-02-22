@@ -83,29 +83,32 @@ module Api
         # DELETE /api/v1/admin/categories/:id
         def destroy
           @category = Category.find(params[:id])
+          reassigned_count = 0
 
-          # Reassign posts to "Genel" if this category is used as primary_category
-          if @category.posts.exists?
-            default_category = Category.find_by(slug: 'genel')
-            if default_category && default_category.id != @category.id
-              reassigned_count = @category.posts.count
-              @category.posts.update_all(primary_category_id: default_category.id)
-              Category.reset_counters(default_category.id, :posts)
-            else
-              render json: { error: 'Cannot delete: no default category to reassign posts' }, status: :unprocessable_entity
-              return
+          ActiveRecord::Base.transaction do
+            # Reassign posts to "Genel" if this category is used as primary_category
+            if @category.posts.exists?
+              default_category = Category.find_by(slug: 'genel')
+              if default_category && default_category.id != @category.id
+                reassigned_count = @category.posts.count
+                @category.posts.update_all(primary_category_id: default_category.id)
+                Category.reset_counters(default_category.id, :posts)
+              else
+                render json: { error: 'Cannot delete: no default category to reassign posts' }, status: :unprocessable_entity
+                return
+              end
             end
+
+            # Clean up post_categories junction records
+            @category.post_categories.destroy_all
+
+            log_admin_action('delete_category', @category)
+            @category.destroy!
           end
-
-          # Clean up post_categories junction records
-          @category.post_categories.destroy_all
-
-          log_admin_action('delete_category', @category)
-          @category.destroy
 
           render json: {
             message: 'Category deleted successfully',
-            reassigned_posts: reassigned_count || 0
+            reassigned_posts: reassigned_count
           }
         end
 

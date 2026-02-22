@@ -12,6 +12,12 @@ module Api
           end
         end
 
+        def safe_parse_date(date_string)
+          Date.parse(date_string)
+        rescue ArgumentError
+          nil
+        end
+
         def log_admin_action(action, target)
           target_label = if target.respond_to?(:username)
                            "user #{target.username}"
