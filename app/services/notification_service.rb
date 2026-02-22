@@ -10,7 +10,8 @@ class NotificationService
     'mention'         => "%{actor} mentioned you",
     'post_edited'     => "%{actor} edited a post you reposted",
     'post_deleted'    => "%{actor} deleted a post you reposted",
-    'new_message'     => "%{actor} sent you a message"
+    'new_message'     => "%{actor} sent you a message",
+    'content_moderated' => "Your post was removed for violating community guidelines"
   }.freeze
 
   def self.notify(recipient:, actor:, notifiable:, type:)

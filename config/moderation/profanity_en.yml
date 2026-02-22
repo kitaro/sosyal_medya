@@ -1,0 +1,41 @@
+# English profanity, slurs and hate speech word list
+# Used by ContentModerationService alongside Turkish list
+# Words are normalized (lowercase)
+
+profanity:
+  - fuck
+  - fucking
+  - fucker
+  - motherfucker
+  - shit
+  - bullshit
+  - asshole
+  - bitch
+  - dick
+  - cock
+  - pussy
+  - bastard
+  - damn
+  - cunt
+  - whore
+  - slut
+  - piss
+
+hate_speech:
+  - kill them all
+  - genocide
+  - ethnic cleansing
+  - gas the
+  - lynch
+  - go back to your country
+
+slurs:
+  - nigger
+  - nigga
+  - faggot
+  - retard
+  - retarded
+  - tranny
+  - spic
+  - chink
+  - kike

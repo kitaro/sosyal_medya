@@ -10,6 +10,7 @@ class Post < ApplicationRecord
   has_many :likes, dependent: :destroy
   has_many :reposts, foreign_key: 'original_post_id'
   has_many :bookmarks, dependent: :destroy
+  has_one :content_moderation, dependent: :destroy
 
   # Soft delete — silinen postlar default sorgulardan hariç
   default_scope { where(deleted_at: nil) }

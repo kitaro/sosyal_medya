@@ -1,0 +1,45 @@
+# Türkçe küfür, hakaret ve nefret söylemi kelime listesi
+# ContentModerationService tarafından kullanılır
+# Kelimeler normalize edilmiş haliyle (küçük harf)
+
+profanity:
+  - amk
+  - amına
+  - amını
+  - ananı
+  - ananızı
+  - orospu
+  - piç
+  - siktir
+  - sikeyim
+  - sikerim
+  - siktiğimin
+  - yarrak
+  - yarrağ
+  - götveren
+  - ibne
+  - pezevenk
+  - kahpe
+  - kaltak
+  - gavat
+  - döl
+  - taşak
+  - dalyarak
+  - amcık
+  - götünü
+
+hate_speech:
+  - öldürün
+  - öldürelim
+  - geberin
+  - gebertin
+  - hepsi ölsün
+  - ırkını
+  - soykırım
+  - katliamı hak
+  - sürgün edin
+
+slurs:
+  - geri zekalı
+  - özürlü
+  - mülteci defol

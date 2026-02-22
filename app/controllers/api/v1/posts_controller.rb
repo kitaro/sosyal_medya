@@ -83,6 +83,12 @@ module Api
 
       # POST /api/v1/posts
       def create
+        # Senkron yerel filtre kontrolü — küfür/nefret söylemi varsa hemen reddet
+        local_check = ContentModerationService.quick_check(params.dig(:post, :content))
+        if local_check.flagged?
+          return render json: { error: 'content_moderated', reason: local_check.reason }, status: :unprocessable_entity
+        end
+
         @post = current_user.posts.build(post_params)
 
         ActiveRecord::Base.transaction do
@@ -109,6 +115,8 @@ module Api
           notifiable: @post
         )
 
+        ModerationJob.perform_later(@post.id)
+
         render json: {
           post: serialize_post(@post,
             include_visibility: true,
@@ -128,6 +136,11 @@ module Api
       def update
         @post = Post.find_by_short_code_or_id!(params[:id])
         authorize @post
+
+        local_check = ContentModerationService.quick_check(params.dig(:post, :content))
+        if local_check.flagged?
+          return render json: { error: 'content_moderated', reason: local_check.reason }, status: :unprocessable_entity
+        end
 
         ActiveRecord::Base.transaction do
           @post.is_edited = true
@@ -149,6 +162,8 @@ module Api
         end
 
         NotificationService.notify_reposters(post: @post, actor: current_user, type: 'post_edited') if @post.reposts.exists?
+
+        ModerationJob.perform_later(@post.id)
 
         @post.reload
         render json: {

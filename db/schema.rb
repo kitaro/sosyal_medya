@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_104703) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_22_151118) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -101,6 +101,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_104703) do
     t.bigint "user_id", null: false
     t.index ["post_id"], name: "index_comments_on_post_id"
     t.index ["user_id"], name: "index_comments_on_user_id"
+  end
+
+  create_table "content_moderations", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.jsonb "details", default: {}
+    t.string "flagged_by"
+    t.bigint "post_id", null: false
+    t.string "rejection_reason"
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.index ["post_id", "status"], name: "index_content_moderations_on_post_id_and_status"
+    t.index ["post_id"], name: "index_content_moderations_on_post_id"
+    t.index ["status"], name: "index_content_moderations_on_status"
   end
 
   create_table "conversation_participants", force: :cascade do |t|
@@ -423,6 +436,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_104703) do
   add_foreign_key "categories", "users"
   add_foreign_key "comments", "posts"
   add_foreign_key "comments", "users"
+  add_foreign_key "content_moderations", "posts"
   add_foreign_key "conversation_participants", "conversations"
   add_foreign_key "conversation_participants", "users"
   add_foreign_key "conversations", "users", column: "created_by_id"

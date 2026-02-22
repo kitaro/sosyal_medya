@@ -60,3 +60,7 @@ gem "redis"
 
 # Authorization
 gem "pundit"
+
+# Content Moderation
+gem "ruby-openai"
+gem "google-cloud-vision"
