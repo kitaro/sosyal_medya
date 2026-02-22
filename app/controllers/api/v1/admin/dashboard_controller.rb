@@ -127,23 +127,30 @@ module Api
             email: user.email,
             account_status: user.account_status,
             email_verified: user.email_verified,
-            followers_count: user.stat.followers_count,
-            posts_count: user.stat.posts_count,
-            created_at: user.created_at
+            created_at: user.created_at,
+            stats: {
+              followers_count: user.stat.followers_count,
+              following_count: user.stat.following_count,
+              posts_count: user.stat.posts_count,
+              sign_in_count: user.stat.sign_in_count,
+              likes_received_count: user.stat.likes_received_count,
+              comments_received_count: user.stat.comments_received_count,
+              reposts_received_count: user.stat.reposts_received_count
+            }
           }
         end
 
         def post_summary(post)
           {
             id: post.id,
+            short_code: post.short_code,
             content: post.content.truncate(100),
             visibility: post.visibility,
             likes_count: post.likes_count,
             comments_count: post.comments_count,
-            user: {
-              id: post.user.id,
-              username: post.user.username
-            },
+            reposts_count: post.reposts_count,
+            username: post.user.username,
+            category: post.primary_category&.name,
             created_at: post.created_at
           }
         end

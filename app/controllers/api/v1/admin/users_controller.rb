@@ -85,6 +85,7 @@ module Api
                 visibility: post.visibility,
                 likes_count: post.likes_count,
                 comments_count: post.comments_count,
+                reposts_count: post.reposts_count,
                 is_deleted: post.deleted?,
                 created_at: post.created_at,
                 category: post.primary_category&.name
@@ -232,7 +233,10 @@ module Api
               followers_count: user.stat.followers_count,
               following_count: user.stat.following_count,
               posts_count: user.stat.posts_count,
-              sign_in_count: user.stat.sign_in_count
+              sign_in_count: user.stat.sign_in_count,
+              likes_received_count: user.stat.likes_received_count,
+              comments_received_count: user.stat.comments_received_count,
+              reposts_received_count: user.stat.reposts_received_count
             }
           }
 
