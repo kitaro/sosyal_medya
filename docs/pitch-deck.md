@@ -8,7 +8,7 @@
 
 Mevcut sosyal medya platformları:
 
-- **Kapalı ekosistem**: Geliştirici dostu değil, API erişimi kısıtlı veya ücretli
+- **Sınırlı ekosistem**: Geliştirici dostu değil, API erişimi kısıtlı veya ücretli
 - **Gizlilik sorunları**: Kullanıcı verileri reklam şirketlerine satılıyor
 - **Algoritma şeffafsızlığı**: İçerik gösterimi manipüle ediliyor, kullanıcı kontrol edemiyor
 - **Yerelleştirme eksikliği**: Türkçe ve bölgesel dil desteği yetersiz
@@ -18,7 +18,7 @@ Mevcut sosyal medya platformları:
 
 ## 2. Çözüm
 
-**Açık kaynaklı, modüler, gizlilik odaklı bir sosyal medya platformu.**
+**Modüler, gizlilik odaklı, ölçeklenebilir bir sosyal medya platformu.**
 
 Kullanıcıya kontrol veren, geliştiriciye esneklik sunan, gerçek zamanlı bir sosyal ağ.
 
@@ -216,7 +216,7 @@ Kullanıcıya kontrol veren, geliştiriciye esneklik sunan, gerçek zamanlı bir
 **Proje**: Sosyal Medya Platformu
 **Teknoloji**: Ruby on Rails 8.1 + React 18 + TypeScript + PostgreSQL
 **Durum**: MVP tamamlandı, kullanıma hazır
-**Kaynak kod**: Mevcut (tam erişim sağlanabilir)
+**Kaynak kod**: Yatırımcı ve teknik ortak adaylarına inceleme için açıktır
 
 ---
 

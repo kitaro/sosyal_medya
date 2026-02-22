@@ -512,4 +512,4 @@ npm run dev  # localhost:5173
 
 ---
 
-*Bu doküman teknik değerlendirme için hazırlanmıştır. Kaynak koda tam erişim sağlanabilir.*
+*Bu doküman teknik değerlendirme için hazırlanmıştır. Detaylı inceleme için kaynak kod yatırımcı ve teknik ortak adaylarıyla paylaşılabilir.*

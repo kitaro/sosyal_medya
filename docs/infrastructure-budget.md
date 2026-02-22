@@ -4,9 +4,9 @@
 
 ---
 
-## 1. Yazılım Lisansları ve Açık Kaynak Bileşenler
+## 1. Yazılım Lisansları
 
-### 1.1 Çekirdek Teknoloji Yığını (Tamamen Açık Kaynak — $0)
+### 1.1 Çekirdek Teknoloji Yığını (Lisans Maliyeti: $0)
 
 | Bileşen | Teknoloji | Lisans | Maliyet |
 |---------|-----------|--------|---------|
@@ -25,7 +25,7 @@
 | HTTP İstemci | Axios | MIT | $0 |
 | İkon Kütüphanesi | Lucide React | ISC | $0 |
 
-**Toplam yazılım lisans maliyeti: $0** — Tüm çekirdek bileşenler açık kaynak.
+**Toplam yazılım lisans maliyeti: $0** — Kullanılan tüm çekirdek teknolojiler lisans ücreti gerektirmez.
 
 ### 1.2 Ücretli Servisler (Gerekli)
 
@@ -175,7 +175,7 @@ Tek seferlik          =    $50
 Toplam                ≈   $890 (~30.000 TL)
 ```
 
-> Platform tamamen açık kaynak teknolojiler üzerine kurulu olduğu için yazılım lisans maliyeti **sıfırdır**. Bütçenin tamamı altyapı ve üçüncü taraf servislere aittir.
+> Kullanılan çekirdek teknolojiler (Rails, React, PostgreSQL vb.) lisans ücreti gerektirmediğinden yazılım lisans maliyeti **sıfırdır**. Bütçenin tamamı altyapı ve üçüncü taraf servislere aittir.
 
 ---
 
