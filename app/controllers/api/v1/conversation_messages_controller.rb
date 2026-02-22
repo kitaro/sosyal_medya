@@ -56,6 +56,9 @@ module Api
             conversation_id: @conversation.id,
             message: serialize_message_compact(message)
           })
+
+          # DM unread count cache invalidate
+          Rails.cache.delete("user:#{cp.user_id}:unread_dm_count")
         end
 
         render json: { message: serialized }, status: :created

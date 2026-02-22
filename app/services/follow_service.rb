@@ -4,6 +4,7 @@ class FollowService
   def self.follow(follower:, followed:)
     return Result.new(success?: false, error: 'Cannot follow yourself') if follower == followed
 
+    followship = nil
     ActiveRecord::Base.transaction do
       status = followed.private_account? ? 'pending' : 'accepted'
 
@@ -11,17 +12,17 @@ class FollowService
         followed: followed,
         status: status
       )
-
-      notification_type = followship.pending? ? 'follow_request' : 'follow'
-      NotificationService.notify(
-        recipient: followed,
-        actor: follower,
-        notifiable: followship,
-        type: notification_type
-      )
-
-      Result.new(success?: true, followship: followship)
     end
+
+    # Bildirim transaction dışında — deadlock riski ortadan kalkar
+    notification_type = followship.pending? ? 'follow_request' : 'follow'
+    NotifyJob.perform_later(
+      recipient_id: followed.id, actor_id: follower.id,
+      notifiable_type: 'Followship', notifiable_id: followship.id,
+      type: notification_type
+    )
+
+    Result.new(success?: true, followship: followship)
   rescue ActiveRecord::RecordInvalid => e
     Result.new(success?: false, error: e.record.errors.full_messages.join(', '))
   end
@@ -33,18 +34,16 @@ class FollowService
   end
 
   def self.accept(followship:, current_user:)
-    ActiveRecord::Base.transaction do
-      followship.accept!
+    followship.accept!
 
-      NotificationService.notify(
-        recipient: followship.follower,
-        actor: current_user,
-        notifiable: followship,
-        type: 'follow_accepted'
-      )
+    # Bildirim transaction dışında
+    NotifyJob.perform_later(
+      recipient_id: followship.follower_id, actor_id: current_user.id,
+      notifiable_type: 'Followship', notifiable_id: followship.id,
+      type: 'follow_accepted'
+    )
 
-      Result.new(success?: true, followship: followship)
-    end
+    Result.new(success?: true, followship: followship)
   rescue ActiveRecord::RecordInvalid => e
     Result.new(success?: false, error: e.record.errors.full_messages.join(', '))
   end

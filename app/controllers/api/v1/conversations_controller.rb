@@ -166,6 +166,7 @@ module Api
           })
         end
 
+        Rails.cache.delete("user:#{current_user.id}:unread_dm_count")
         render json: { message: 'Marked as read' }
       end
 
@@ -186,14 +187,16 @@ module Api
 
       # GET /api/v1/conversations/unread_count
       def unread_count
-        total = Message.joins(conversation: :conversation_participants)
-                       .where(conversation_participants: { user_id: current_user.id, left_at: nil })
-                       .where.not(sender_id: current_user.id)
-                       .where(
-                         'messages.created_at > COALESCE(conversation_participants.last_read_at, ?)',
-                         Time.at(0)
-                       )
-                       .count
+        total = Rails.cache.fetch("user:#{current_user.id}:unread_dm_count", expires_in: 2.minutes) do
+          Message.joins(conversation: :conversation_participants)
+                 .where(conversation_participants: { user_id: current_user.id, left_at: nil })
+                 .where.not(sender_id: current_user.id)
+                 .where(
+                   'messages.created_at > COALESCE(conversation_participants.last_read_at, ?)',
+                   Time.at(0)
+                 )
+                 .count
+        end
 
         render json: { unread_count: total }
       end

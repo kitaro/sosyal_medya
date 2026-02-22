@@ -281,7 +281,7 @@ module Api
                      end
 
         order = params[:type] == 'received_bookmarks' ? 'bookmarks_received_count DESC' : 'feed_time DESC'
-        feed_rows, total_count = execute_feed_query(source_sql, page: page, per_page: per_page, order: order)
+        feed_rows, has_next_page = execute_feed_query(source_sql, page: page, per_page: per_page, order: order)
 
         post_ids, posts_map = load_posts_from_feed_rows(feed_rows)
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
@@ -299,7 +299,7 @@ module Api
             entry[:bookmarks_received_count] = row['bookmarks_received_count'].to_i if row['bookmarks_received_count']
             entry
           end,
-          meta: raw_pagination_meta(page, per_page, total_count)
+          meta: feed_pagination_meta(page, per_page, has_next_page)
         }
       end
 

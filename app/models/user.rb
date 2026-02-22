@@ -104,7 +104,13 @@ class User < ApplicationRecord
   end
 
   def unread_notifications_count
-    notifications_received.joins(:actor).where(users: { account_status: 'active' }).where(read_at: nil).count
+    Rails.cache.fetch("user:#{id}:unread_notif_count", expires_in: 2.minutes) do
+      notifications_received.joins(:actor).where(users: { account_status: 'active' }).where(read_at: nil).count
+    end
+  end
+
+  def invalidate_unread_notifications_cache!
+    Rails.cache.delete("user:#{id}:unread_notif_count")
   end
 
   def bookmarked?(post)

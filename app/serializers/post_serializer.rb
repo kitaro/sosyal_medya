@@ -164,12 +164,21 @@ module PostSerializer
 
   def preload_preview_comments(post_ids)
     return {} if post_ids.blank?
-    Comment.joins(:user)
-           .where(post_id: post_ids, users: { account_status: 'active' })
-           .includes(:user)
-           .order(created_at: :desc)
-           .group_by(&:post_id)
-           .transform_values { |comments| comments.first(2).reverse }
+
+    # Window function ile post başına en fazla 2 yorum çek (N+1 önleme)
+    ranked_sql = Comment.joins(:user)
+                        .where(post_id: post_ids, users: { account_status: 'active' })
+                        .select('comments.id, comments.post_id,
+                                 ROW_NUMBER() OVER (PARTITION BY comments.post_id ORDER BY comments.created_at DESC) AS rn')
+                        .to_sql
+
+    comment_ids = ActiveRecord::Base.connection
+                    .select_all("SELECT id FROM (#{ranked_sql}) ranked WHERE rn <= 2")
+                    .map { |r| r['id'] }
+
+    return {} if comment_ids.empty?
+
+    Comment.where(id: comment_ids).includes(:user).order(created_at: :asc).group_by(&:post_id)
   end
 
   # N+1 olmadan repost visibility kontrolü (following_ids preloaded Set)

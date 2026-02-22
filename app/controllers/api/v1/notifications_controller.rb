@@ -22,6 +22,7 @@ module Api
       def mark_as_read
         @notification = current_user.notifications_received.find(params[:id])
         @notification.mark_as_read!
+        current_user.invalidate_unread_notifications_cache!
 
         render json: { message: 'Notification marked as read' }
       end
@@ -40,6 +41,7 @@ module Api
       # POST /api/v1/notifications/read_all
       def mark_all_as_read
         current_user.notifications_received.unread.update_all(read_at: Time.current)
+        current_user.invalidate_unread_notifications_cache!
 
         render json: { message: 'All notifications marked as read' }
       end

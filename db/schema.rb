@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_22_200152) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -99,6 +99,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.bigint "post_id", null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.index ["post_id", "created_at"], name: "idx_comments_post_created", order: { created_at: :desc }
     t.index ["post_id"], name: "index_comments_on_post_id"
     t.index ["user_id"], name: "index_comments_on_user_id"
   end
@@ -126,6 +127,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.bigint "user_id", null: false
     t.index ["conversation_id", "user_id"], name: "idx_conv_participants_unique", unique: true
     t.index ["conversation_id"], name: "index_conversation_participants_on_conversation_id"
+    t.index ["user_id", "conversation_id"], name: "idx_conv_part_user_conv"
     t.index ["user_id", "left_at"], name: "idx_conv_participants_active"
     t.index ["user_id"], name: "index_conversation_participants_on_user_id"
   end
@@ -150,6 +152,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.index ["followed_id", "status"], name: "index_followships_on_followed_id_and_status"
     t.index ["followed_id"], name: "index_followships_on_followed_id"
     t.index ["follower_id", "followed_id"], name: "index_followships_on_follower_id_and_followed_id", unique: true
+    t.index ["follower_id", "status"], name: "idx_followships_follower_status"
     t.index ["follower_id"], name: "index_followships_on_follower_id"
     t.index ["status"], name: "index_followships_on_status"
   end
@@ -211,6 +214,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.index ["notifiable_type", "notifiable_id"], name: "index_notifications_on_notifiable_type_and_notifiable_id"
     t.index ["read_at"], name: "index_notifications_on_read_at"
     t.index ["recipient_id", "created_at"], name: "index_notifications_unread", where: "(read_at IS NULL)"
+    t.index ["recipient_id", "read_at", "created_at"], name: "idx_notifications_recipient_read_created", order: { created_at: :desc }
     t.index ["recipient_id"], name: "index_notifications_on_recipient_id"
   end
 
@@ -268,6 +272,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.integer "likes_count", default: 0, null: false
     t.bigint "primary_category_id", null: false
     t.integer "reposts_count", default: 0, null: false
+    t.tsvector "search_vector"
     t.string "short_code", limit: 8, null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
@@ -275,7 +280,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.index "lower((short_code)::text)", name: "index_posts_on_lower_short_code", unique: true
     t.index ["created_at"], name: "index_posts_on_created_at"
     t.index ["primary_category_id"], name: "index_posts_on_primary_category_id"
+    t.index ["search_vector"], name: "idx_posts_search_vector", using: :gin
     t.index ["short_code"], name: "index_posts_on_short_code", unique: true
+    t.index ["user_id", "visibility", "created_at"], name: "idx_posts_user_vis_created", order: { created_at: :desc }
     t.index ["user_id"], name: "index_posts_on_user_id"
     t.index ["visibility", "created_at"], name: "index_posts_on_visibility_and_created_at", order: { created_at: :desc }
     t.index ["visibility"], name: "index_posts_on_visibility"
@@ -308,6 +315,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.bigint "user_id", null: false
     t.index ["created_at"], name: "index_reposts_on_created_at"
     t.index ["original_post_id"], name: "index_reposts_on_original_post_id"
+    t.index ["user_id", "created_at"], name: "idx_reposts_user_created", order: { created_at: :desc }
     t.index ["user_id", "original_post_id"], name: "index_reposts_on_user_id_and_original_post_id", unique: true
     t.index ["user_id"], name: "index_reposts_on_user_id"
   end
@@ -368,6 +376,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
     t.string "website"
+    t.index "to_tsvector('simple'::regconfig, (COALESCE(full_name, ''::character varying))::text)", name: "idx_profiles_search_fullname", using: :gin
     t.index ["country"], name: "index_user_profiles_on_country"
     t.index ["user_id"], name: "index_user_profiles_on_user_id"
   end
@@ -458,6 +467,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_193216) do
     t.string "username", null: false
     t.integer "warnings_count", default: 0, null: false
     t.index "lower((username)::text)", name: "index_users_on_lower_username", unique: true
+    t.index "to_tsvector('simple'::regconfig, (COALESCE(username, ''::character varying))::text)", name: "idx_users_search_username", using: :gin
     t.index ["account_status"], name: "index_users_on_account_status"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["is_admin"], name: "index_users_on_is_admin"

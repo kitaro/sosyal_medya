@@ -13,12 +13,12 @@ module Api
         end
 
         @users = User.where(account_status: 'active')
-                    .where('username ILIKE :q OR email ILIKE :q', q: "%#{query}%")
+                    .where("to_tsvector('simple', coalesce(username, '')) @@ plainto_tsquery('simple', ?)", query)
                     .includes(:user_profile, :user_stat, :user_preference)
                     .limit(5)
 
         @posts = Post.visible_to_public
-                    .where('content ILIKE ?', "%#{query}%")
+                    .where("search_vector @@ plainto_tsquery('simple', ?)", query)
                     .includes(:primary_category, :post_images, user: :user_profile)
                     .recent
                     .limit(10)
@@ -43,8 +43,9 @@ module Api
 
         if query.present?
           @users = @users.where(
-            'users.username ILIKE :q OR users.email ILIKE :q OR user_profiles.full_name ILIKE :q',
-            q: "%#{query}%"
+            "to_tsvector('simple', coalesce(users.username, '')) @@ plainto_tsquery('simple', :q) OR " \
+            "to_tsvector('simple', coalesce(user_profiles.full_name, '')) @@ plainto_tsquery('simple', :q)",
+            q: query
           )
         end
 
@@ -65,7 +66,7 @@ module Api
         query = params[:q].to_s.strip.first(100)
 
         @posts = Post.visible_to_public
-        @posts = @posts.where('content ILIKE ?', "%#{query}%") if query.present?
+        @posts = @posts.where("search_vector @@ plainto_tsquery('simple', ?)", query) if query.present?
         @posts = @posts.where(primary_category_id: params[:category_id]) if params[:category_id].present?
 
         if params[:date_from].present? && (date_from = safe_parse_date(params[:date_from]))

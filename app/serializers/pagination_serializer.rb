@@ -20,4 +20,14 @@ module PaginationSerializer
       per_page: per_page
     }
   end
+
+  # Feed pagination — COUNT sorgusu olmadan, has_next_page flag'i ile
+  def feed_pagination_meta(page, per_page, has_next_page)
+    {
+      current_page: page,
+      total_pages: has_next_page ? page + 1 : page,
+      total_count: nil,
+      per_page: per_page
+    }
+  end
 end

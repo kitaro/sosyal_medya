@@ -16,7 +16,7 @@ module Api
           repost_sql = build_repost_sql(user_ids: repost_user_ids)
 
           source_sql = "(#{regular_sql}) UNION ALL (#{repost_sql})"
-          feed_rows, total_count = execute_feed_query(source_sql, page: page, per_page: per_page)
+          feed_rows, has_next_page = execute_feed_query(source_sql, page: page, per_page: per_page)
 
           post_ids, posts_map = load_posts_from_feed_rows(feed_rows)
           liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
@@ -32,7 +32,7 @@ module Api
                                 reposted_ids: reposted_ids, following_ids: following_ids_set,
                                 preview_comments_map: comments_map)
             end,
-            meta: raw_pagination_meta(page, per_page, total_count)
+            meta: feed_pagination_meta(page, per_page, has_next_page)
           }
         else
           @posts = Post.visible_to_public
@@ -109,10 +109,9 @@ module Api
           end
         end
 
-        NotificationService.notify_mentions(
-          text: @post.content,
-          actor: current_user,
-          notifiable: @post
+        NotifyMentionsJob.perform_later(
+          text: @post.content, actor_id: current_user.id,
+          notifiable_type: 'Post', notifiable_id: @post.id
         )
 
         ModerationJob.perform_later(@post.id)
@@ -161,7 +160,7 @@ module Api
           end
         end
 
-        NotificationService.notify_reposters(post: @post, actor: current_user, type: 'post_edited') if @post.reposts.exists?
+        NotifyRepostersJob.perform_later(post_id: @post.id, actor_id: current_user.id, type: 'post_edited') if @post.reposts.exists?
 
         ModerationJob.perform_later(@post.id)
 
@@ -186,7 +185,7 @@ module Api
         @post = Post.find_by_short_code_or_id!(params[:id])
         authorize @post
 
-        NotificationService.notify_reposters(post: @post, actor: current_user, type: 'post_deleted') if @post.reposts.exists?
+        NotifyRepostersJob.perform_later(post_id: @post.id, actor_id: current_user.id, type: 'post_deleted') if @post.reposts.exists?
 
         @post.soft_delete!
         render json: { message: "Post deleted successfully" }

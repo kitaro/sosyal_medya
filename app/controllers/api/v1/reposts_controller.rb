@@ -55,11 +55,9 @@ module Api
 
         if @repost.save
           type = @repost.comment.present? ? 'repost_comment' : 'repost'
-          NotificationService.notify(
-            recipient: @post.user,
-            actor: current_user,
-            notifiable: @repost,
-            type: type
+          NotifyJob.perform_later(
+            recipient_id: @post.user_id, actor_id: current_user.id,
+            notifiable_type: 'Repost', notifiable_id: @repost.id, type: type
           )
 
           render json: {

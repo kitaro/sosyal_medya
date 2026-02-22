@@ -26,6 +26,8 @@ class NotificationService
       notification_type: type,
       content: TEMPLATES.fetch(type, "%{actor} interacted with you") % { actor: actor.username }
     )
+
+    recipient.invalidate_unread_notifications_cache!
   end
 
   # Notify all users who reposted a post (for edit/delete events)

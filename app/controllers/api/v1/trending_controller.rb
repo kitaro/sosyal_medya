@@ -5,25 +5,31 @@ module Api
 
       # GET /api/v1/trending/posts
       def posts
-        # Posts from last 7 days, sorted by engagement
-        @posts = Post.visible_to_public
-                    .where('created_at > ?', 7.days.ago)
-                    .includes(:primary_category, :post_images, user: :user_profile)
-                    .order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC'))
-                    .page(params[:page])
-                    .per(20)
+        cache_key = "trending:posts:page:#{params[:page] || 1}"
 
-        render json: {
-          posts: @posts.map { |p|
-            serialize_post(p, include_reposts_count: true).merge(
-              engagement_score: p.likes_count * 1 + p.comments_count * 2 + p.reposts_count * 3
-            )
-          },
-          meta: pagination_meta(@posts)
-        }
+        data = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
+          posts = Post.visible_to_public
+                      .where('created_at > ?', 7.days.ago)
+                      .includes(:primary_category, :post_images, user: :user_profile)
+                      .order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC'))
+                      .page(params[:page])
+                      .per(20)
+
+          {
+            posts: posts.map { |p|
+              serialize_post(p, include_reposts_count: true).merge(
+                engagement_score: p.likes_count * 1 + p.comments_count * 2 + p.reposts_count * 3
+              )
+            },
+            meta: pagination_meta(posts)
+          }
+        end
+
+        render json: data
       end
 
       # GET /api/v1/trending/users
+      # current_user'a bağlı filtreleme var — cache'lenmez
       def users
         @users = User.where(account_status: 'active')
                     .joins(:user_stat)
@@ -48,39 +54,43 @@ module Api
 
       # GET /api/v1/trending/categories
       def categories
-        engagement_sql = 'SUM(posts.likes_count + posts.comments_count * 2 + posts.reposts_count * 3)'
-        cols = "categories.*, #{engagement_sql} AS total_engagement, COUNT(posts.id) AS recent_posts_count"
+        data = Rails.cache.fetch("trending:categories", expires_in: 5.minutes) do
+          engagement_sql = 'SUM(posts.likes_count + posts.comments_count * 2 + posts.reposts_count * 3)'
+          cols = "categories.*, #{engagement_sql} AS total_engagement, COUNT(posts.id) AS recent_posts_count"
 
-        # System categories: last 7 days
-        system = Category.joins(:posts)
-                         .where(user_id: nil)
-                         .where('posts.created_at > ?', 7.days.ago)
-                         .group('categories.id')
-                         .select(cols)
-                         .order(Arel.sql("#{engagement_sql} DESC"))
-                         .limit(5)
+          # System categories: last 7 days
+          system = Category.joins(:posts)
+                           .where(user_id: nil)
+                           .where('posts.created_at > ?', 7.days.ago)
+                           .group('categories.id')
+                           .select(cols)
+                           .order(Arel.sql("#{engagement_sql} DESC"))
+                           .limit(5)
 
-        # User categories: joined via post_categories table (last 10 days)
-        user_created = Category.joins(post_categories: :post)
-                               .where.not(user_id: nil)
-                               .where(is_public: true)
-                               .where('posts.created_at > ?', 10.days.ago)
-                               .group('categories.id')
-                               .select(cols)
-                               .order(Arel.sql("#{engagement_sql} DESC"))
-                               .limit(5)
+          # User categories: joined via post_categories table (last 10 days)
+          user_created = Category.joins(post_categories: :post)
+                                 .where.not(user_id: nil)
+                                 .where(is_public: true)
+                                 .where('posts.created_at > ?', 10.days.ago)
+                                 .group('categories.id')
+                                 .select(cols)
+                                 .order(Arel.sql("#{engagement_sql} DESC"))
+                                 .limit(5)
 
-        serialize = ->(c) {
-          serialize_category(c).merge(
-            total_engagement: c.total_engagement.to_i,
-            recent_posts_count: c.recent_posts_count.to_i
-          )
-        }
+          serialize = ->(c) {
+            serialize_category(c).merge(
+              total_engagement: c.total_engagement.to_i,
+              recent_posts_count: c.recent_posts_count.to_i
+            )
+          }
 
-        render json: {
-          system_categories: system.map(&serialize),
-          user_categories: user_created.map(&serialize)
-        }
+          {
+            system_categories: system.map(&serialize),
+            user_categories: user_created.map(&serialize)
+          }
+        end
+
+        render json: data
       end
     end
   end

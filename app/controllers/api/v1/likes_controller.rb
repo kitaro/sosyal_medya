@@ -13,11 +13,9 @@ module Api
         @like = current_user.likes.build(post: @post)
 
         if @like.save
-          NotificationService.notify(
-            recipient: @post.user,
-            actor: current_user,
-            notifiable: @like,
-            type: 'like'
+          NotifyJob.perform_later(
+            recipient_id: @post.user_id, actor_id: current_user.id,
+            notifiable_type: 'Like', notifiable_id: @like.id, type: 'like'
           )
 
           render json: { message: 'Post liked', likes_count: @post.reload.likes_count }, status: :created

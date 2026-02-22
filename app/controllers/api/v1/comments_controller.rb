@@ -30,17 +30,14 @@ module Api
         @comment = current_user.comments.build(comment_params.merge(post: @post))
 
         if @comment.save
-          NotificationService.notify(
-            recipient: @post.user,
-            actor: current_user,
-            notifiable: @comment,
-            type: 'comment'
+          NotifyJob.perform_later(
+            recipient_id: @post.user_id, actor_id: current_user.id,
+            notifiable_type: 'Comment', notifiable_id: @comment.id, type: 'comment'
           )
 
-          NotificationService.notify_mentions(
-            text: @comment.content,
-            actor: current_user,
-            notifiable: @comment,
+          NotifyMentionsJob.perform_later(
+            text: @comment.content, actor_id: current_user.id,
+            notifiable_type: 'Comment', notifiable_id: @comment.id,
             exclude_user_ids: [@post.user_id]
           )
 

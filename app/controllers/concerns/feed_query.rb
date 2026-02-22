@@ -45,12 +45,16 @@ module FeedQuery
 
   def execute_feed_query(source_sql, page:, per_page:, order: 'feed_time DESC')
     order = 'feed_time DESC' unless ALLOWED_FEED_ORDERS.include?(order)
-    total_count = ActiveRecord::Base.connection.select_value("SELECT COUNT(*) FROM (#{source_sql}) AS feed").to_i
     offset = (page - 1) * per_page
+
+    # Bir fazla satır çek — has_next_page tespiti için (COUNT sorgusu eliminasyonu)
     feed_rows = ActiveRecord::Base.connection.select_all(
-      "#{source_sql} ORDER BY #{order} LIMIT #{per_page.to_i} OFFSET #{offset.to_i}"
+      "#{source_sql} ORDER BY #{order} LIMIT #{(per_page + 1).to_i} OFFSET #{offset.to_i}"
     ).to_a
-    [feed_rows, total_count]
+
+    has_next_page = feed_rows.size > per_page
+    feed_rows = feed_rows.first(per_page) if has_next_page
+    [feed_rows, has_next_page]
   end
 
   def sanitize_feed_params
