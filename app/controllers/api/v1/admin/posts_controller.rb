@@ -11,6 +11,7 @@ module Api
             @posts = @posts.where(visibility: params[:visibility])
           end
           @posts = @posts.where(user_id: params[:user_id]) if params[:user_id].present?
+          @posts = @posts.where(primary_category_id: params[:category_id]) if params[:category_id].present?
           @posts = @posts.where('content ILIKE ?', "%#{params[:search]}%") if params[:search].present?
           if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
             @posts = @posts.where('posts.created_at >= ?', date.beginning_of_day)
