@@ -28,6 +28,11 @@ class User < ApplicationRecord
   has_many :following, through: :followships_as_follower, source: :followed
   has_many :followers, through: :followships_as_followed, source: :follower
 
+  # Blocks
+  has_many :blocks_as_blocker, class_name: 'Block', foreign_key: 'blocker_id', dependent: :destroy
+  has_many :blocks_as_blocked, class_name: 'Block', foreign_key: 'blocked_id', dependent: :destroy
+  has_many :blocked_users, through: :blocks_as_blocker, source: :blocked
+
   # Notifications
   has_many :notifications_received, class_name: 'Notification', foreign_key: 'recipient_id', dependent: :destroy
   has_many :notifications_sent, class_name: 'Notification', foreign_key: 'actor_id', dependent: :destroy
@@ -101,6 +106,30 @@ class User < ApplicationRecord
 
   def pending_follow_requests
     followships_as_followed.where(status: 'pending')
+  end
+
+  def blocked?(other_user)
+    blocks_as_blocker.exists?(blocked_id: other_user.id)
+  end
+
+  def blocked_by?(other_user)
+    blocks_as_blocked.exists?(blocker_id: other_user.id)
+  end
+
+  def any_block_between?(other_user)
+    blocked?(other_user) || blocked_by?(other_user)
+  end
+
+  def blocked_user_ids
+    Rails.cache.fetch("user:#{id}:blocked_ids", expires_in: 5.minutes) do
+      blocker_ids = blocks_as_blocker.pluck(:blocked_id)
+      blocked_by_ids = blocks_as_blocked.pluck(:blocker_id)
+      (blocker_ids + blocked_by_ids).uniq
+    end
+  end
+
+  def invalidate_blocked_ids_cache!
+    Rails.cache.delete("user:#{id}:blocked_ids")
   end
 
   def unread_notifications_count

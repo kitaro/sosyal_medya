@@ -89,6 +89,7 @@ class Post < ApplicationRecord
   # Check if user can view this post
   def visible_to?(viewer)
     return true if user_id == viewer&.id
+    return false if viewer&.any_block_between?(user)
     return true if visibility == 'public'
     return false if visibility == 'private'
 

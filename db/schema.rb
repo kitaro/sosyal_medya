@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_200153) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_22_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -56,6 +56,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_200153) do
     t.index ["admin_user_id"], name: "index_admin_action_logs_on_admin_user_id"
     t.index ["created_at"], name: "index_admin_action_logs_on_created_at"
     t.index ["target_type", "target_id"], name: "index_admin_action_logs_on_target_type_and_target_id"
+  end
+
+  create_table "blocks", force: :cascade do |t|
+    t.bigint "blocked_id", null: false
+    t.bigint "blocker_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocked_id"], name: "idx_blocks_blocked"
+    t.index ["blocker_id", "blocked_id"], name: "idx_blocks_unique", unique: true
   end
 
   create_table "bookmarks", force: :cascade do |t|
@@ -480,6 +489,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_200153) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_action_logs", "users", column: "admin_user_id"
+  add_foreign_key "blocks", "users", column: "blocked_id"
+  add_foreign_key "blocks", "users", column: "blocker_id"
   add_foreign_key "bookmarks", "posts"
   add_foreign_key "bookmarks", "users"
   add_foreign_key "categories", "users"

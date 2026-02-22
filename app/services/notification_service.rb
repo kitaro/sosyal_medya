@@ -18,6 +18,7 @@ class NotificationService
 
   def self.notify(recipient:, actor:, notifiable:, type:)
     return if recipient == actor
+    return if recipient.any_block_between?(actor)
 
     Notification.create!(
       recipient: recipient,

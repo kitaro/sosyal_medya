@@ -3,7 +3,7 @@ module Api
     module Admin
       class UsersController < BaseController
         before_action :set_admin_user, only: [
-          :show, :posts, :comments, :categories, :reports, :warnings,
+          :show, :posts, :comments, :categories, :reports, :warnings, :blocks,
           :suspend, :activate, :restore, :delete_account, :update
         ]
 
@@ -88,7 +88,8 @@ module Api
             login_history: recent_login_logs(@user),
             activity: user_activity(@user),
             reports: { total: reports_count, pending: pending_reports },
-            warnings: { total: @user.warnings_count }
+            warnings: { total: @user.warnings_count },
+            blocks: { blocked: @user.blocks_as_blocker.count, blocked_by: @user.blocks_as_blocked.count }
           }
         end
 
@@ -183,6 +184,32 @@ module Api
           render json: {
             reports: @reports.map { |r| admin_report_json(r) },
             meta: pagination_meta(@reports)
+          }
+        end
+
+        # GET /api/v1/admin/users/:id/blocks
+        def blocks
+          blocked_users = @user.blocks_as_blocker
+                              .includes(blocked: :user_profile)
+                              .order(created_at: :desc)
+                              .page(params[:page]).per(20)
+
+          blocked_by_users = @user.blocks_as_blocked
+                                 .includes(blocker: :user_profile)
+                                 .order(created_at: :desc)
+                                 .page(params[:blocked_by_page]).per(20)
+
+          render json: {
+            blocked: blocked_users.map { |b|
+              { id: b.id, user: admin_block_user_json(b.blocked), created_at: b.created_at }
+            },
+            blocked_by: blocked_by_users.map { |b|
+              { id: b.id, user: admin_block_user_json(b.blocker), created_at: b.created_at }
+            },
+            meta: {
+              blocked: pagination_meta(blocked_users),
+              blocked_by: pagination_meta(blocked_by_users)
+            }
           }
         end
 
@@ -367,6 +394,16 @@ module Api
             reportable_id: warning.reportable_id,
             warned_by: { id: warning.warned_by.id, username: warning.warned_by.username },
             created_at: warning.created_at
+          }
+        end
+
+        def admin_block_user_json(user)
+          {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            account_status: user.account_status,
+            full_name: user.profile&.full_name
           }
         end
 

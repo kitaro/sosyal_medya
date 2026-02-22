@@ -15,13 +15,21 @@ module Api
         @users = User.where(account_status: 'active')
                     .where("to_tsvector('simple', coalesce(username, '')) @@ plainto_tsquery('simple', ?)", query)
                     .includes(:user_profile, :user_stat, :user_preference)
-                    .limit(5)
 
         @posts = Post.visible_to_public
                     .where("search_vector @@ plainto_tsquery('simple', ?)", query)
                     .includes(:primary_category, :post_images, user: :user_profile)
-                    .recent
-                    .limit(10)
+
+        if current_user
+          blocked_ids = current_user.blocked_user_ids
+          if blocked_ids.any?
+            @users = @users.where.not(id: blocked_ids)
+            @posts = @posts.where.not(user_id: blocked_ids)
+          end
+        end
+
+        @users = @users.limit(5)
+        @posts = @posts.recent.limit(10)
 
         @categories = Category.where('name ILIKE ?', "%#{query}%")
                              .order(posts_count: :desc)
@@ -49,6 +57,11 @@ module Api
           )
         end
 
+        if current_user
+          blocked_ids = current_user.blocked_user_ids
+          @users = @users.where.not(id: blocked_ids) if blocked_ids.any?
+        end
+
         if params[:sort] == 'followers'
           @users = @users.joins(:user_stat).order('user_stats.followers_count DESC')
         end
@@ -66,6 +79,12 @@ module Api
         query = params[:q].to_s.strip.first(100)
 
         @posts = Post.visible_to_public
+
+        if current_user
+          blocked_ids = current_user.blocked_user_ids
+          @posts = @posts.where.not(user_id: blocked_ids) if blocked_ids.any?
+        end
+
         @posts = @posts.where("search_vector @@ plainto_tsquery('simple', ?)", query) if query.present?
         @posts = @posts.where(primary_category_id: params[:category_id]) if params[:category_id].present?
 

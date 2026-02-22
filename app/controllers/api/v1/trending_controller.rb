@@ -39,11 +39,12 @@ module Api
                     .per(params[:per] || 20)
 
         if current_user
-          # Exclude current user and already-followed users
+          # Exclude current user, already-followed users, and blocked users
           followed_ids = current_user.followships_as_follower
                                      .where(status: 'accepted')
                                      .pluck(:followed_id)
-          @users = @users.where.not(id: [current_user.id] + followed_ids)
+          blocked_ids = current_user.blocked_user_ids
+          @users = @users.where.not(id: [current_user.id] + followed_ids + blocked_ids)
         end
 
         render json: {

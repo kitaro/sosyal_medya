@@ -45,7 +45,14 @@ Rails.application.routes.draw do
         # Follow/Unfollow
         post 'follow', to: 'followships#create'
         delete 'follow', to: 'followships#destroy'
+
+        # Block/Unblock
+        post 'block', to: 'blocks#create'
+        delete 'block', to: 'blocks#destroy'
       end
+
+      # Blocked users list
+      get 'blocks', to: 'blocks#index'
 
       # Follow Requests (for private accounts)
       get 'follow_requests', to: 'followships#pending_requests'
@@ -172,6 +179,7 @@ Rails.application.routes.draw do
             get 'categories'
             get 'reports'
             get 'warnings'
+            get 'blocks'
             post 'suspend'
             post 'activate'
             post 'restore'

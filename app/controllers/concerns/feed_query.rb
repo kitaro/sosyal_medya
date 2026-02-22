@@ -14,7 +14,13 @@ module FeedQuery
     SQL
   end
 
-  def build_feed_regular_sql(current_user_id:, following_ids:)
+  def build_feed_regular_sql(current_user_id:, following_ids:, blocked_user_ids: [])
+    blocked_filter = if blocked_user_ids.any?
+      "AND posts.user_id NOT IN (#{blocked_user_ids.map(&:to_i).join(',')})"
+    else
+      ""
+    end
+
     sanitize_feed_sql(<<~SQL, current_user_id.to_i, following_ids)
       SELECT posts.id AS post_id, posts.created_at AS feed_time,
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
@@ -25,10 +31,18 @@ module FeedQuery
         AND (posts.user_id = ?
              OR posts.visibility = 'public'
              OR (posts.visibility = 'followers' AND posts.user_id IN (?)))
+        #{blocked_filter}
     SQL
   end
 
-  def build_repost_sql(user_ids:)
+  def build_repost_sql(user_ids:, blocked_user_ids: [])
+    blocked_filter = if blocked_user_ids.any?
+      ids = blocked_user_ids.map(&:to_i).join(',')
+      "AND reposts.user_id NOT IN (#{ids}) AND posts.user_id NOT IN (#{ids})"
+    else
+      ""
+    end
+
     sanitize_feed_sql(<<~SQL, user_ids)
       SELECT reposts.original_post_id AS post_id, reposts.created_at AS feed_time,
              reposts.user_id AS repost_user_id, users.username AS repost_username,
@@ -38,6 +52,7 @@ module FeedQuery
       INNER JOIN posts ON posts.id = reposts.original_post_id AND posts.deleted_at IS NULL
       INNER JOIN users AS post_authors ON post_authors.id = posts.user_id AND post_authors.account_status = 'active'
       WHERE reposts.user_id IN (?)
+        #{blocked_filter}
     SQL
   end
 

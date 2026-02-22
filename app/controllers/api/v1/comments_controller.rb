@@ -8,7 +8,13 @@ module Api
                         .joins(:user)
                         .where(users: { account_status: 'active' })
                         .includes(user: :user_profile)
-                        .recent
+
+        if current_user
+          blocked_ids = current_user.blocked_user_ids
+          @comments = @comments.where.not(user_id: blocked_ids) if blocked_ids.any?
+        end
+
+        @comments = @comments.recent
                         .page(params[:page])
                         .per(20)
 

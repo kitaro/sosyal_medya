@@ -82,6 +82,8 @@ class ApplicationController < ActionController::API
 
   # sender, target_user'a DM atabilir mi?
   def can_dm?(target_user, sender = current_user)
+    return false if sender&.any_block_between?(target_user)
+
     setting = target_user.preference.allow_dms_from
 
     case setting
