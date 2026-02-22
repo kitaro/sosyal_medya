@@ -154,6 +154,9 @@ Rails.application.routes.draw do
       # Image uploads
       post 'uploads/images', to: 'uploads#images'
 
+      # Reports
+      resources :reports, only: [:create]
+
       # 🔹 Post Events (analytics)
       resources :post_events, only: [:create]
 
@@ -167,6 +170,7 @@ Rails.application.routes.draw do
             get 'posts'
             get 'comments'
             get 'categories'
+            get 'reports'
             post 'suspend'
             post 'activate'
             post 'restore'
@@ -182,6 +186,7 @@ Rails.application.routes.draw do
           member do
             get 'comments'
             get 'reposts'
+            get 'reports'
             delete 'remove'
             post 'restore'
           end
@@ -196,6 +201,15 @@ Rails.application.routes.draw do
         end
 
         resources :action_logs, only: [:index]
+
+        # Reports (grouped by reportable)
+        get 'reports', to: 'reports#index'
+        get 'reports/:reportable_type/:reportable_id', to: 'reports#show', as: :report_detail,
+            constraints: { reportable_type: /Post|Comment|User|Repost/ }
+        post 'reports/:reportable_type/:reportable_id/resolve', to: 'reports#resolve',
+             constraints: { reportable_type: /Post|Comment|User|Repost/ }
+        post 'reports/:reportable_type/:reportable_id/dismiss', to: 'reports#dismiss',
+             constraints: { reportable_type: /Post|Comment|User|Repost/ }
 
         get 'dashboard', to: 'dashboard#index'
         get 'stats', to: 'dashboard#stats'

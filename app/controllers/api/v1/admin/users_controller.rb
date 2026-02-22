@@ -73,13 +73,17 @@ module Api
         def show
           @user = User.includes(:user_profile, :user_stat, :user_preference).find(params[:id])
 
+          reports_count = Report.where(reportable: @user).count
+          pending_reports = Report.where(reportable: @user, status: 'pending').count
+
           render json: {
             user: admin_user_json(@user, detailed: true),
             profile: @user.profile,
             stats: @user.stat,
             preferences: @user.preference,
             login_history: recent_login_logs(@user),
-            activity: user_activity(@user)
+            activity: user_activity(@user),
+            reports: { total: reports_count, pending: pending_reports }
           }
         end
 
@@ -123,6 +127,9 @@ module Api
                           .page(params[:page])
                           .per(20)
 
+          report_counts = Report.where(reportable_type: 'Comment', reportable_id: @comments.map(&:id))
+                                .group(:reportable_id).count
+
           render json: {
             comments: @comments.map { |comment|
               {
@@ -132,6 +139,7 @@ module Api
                 post_content: comment.post&.content&.truncate(80),
                 post_short_code: comment.post&.short_code,
                 post_username: comment.post&.user&.username,
+                reports_count: report_counts[comment.id] || 0,
                 created_at: comment.created_at
               }
             },
@@ -160,6 +168,20 @@ module Api
               }
             },
             meta: pagination_meta(@categories)
+          }
+        end
+
+        # GET /api/v1/admin/users/:id/reports
+        def reports
+          @user = User.find(params[:id])
+          @reports = Report.where(reportable: @user)
+                          .includes(:reporter, :resolved_by)
+                          .order(created_at: :desc)
+                          .page(params[:page]).per(20)
+
+          render json: {
+            reports: @reports.map { |r| admin_report_json(r) },
+            meta: pagination_meta(@reports)
           }
         end
 
@@ -306,6 +328,19 @@ module Api
                   created_at: log.created_at
                 }
               end
+        end
+
+        def admin_report_json(report)
+          {
+            id: report.id,
+            reason: report.reason,
+            status: report.status,
+            reporter: { id: report.reporter.id, username: report.reporter.username },
+            admin_note: report.admin_note,
+            resolved_at: report.resolved_at,
+            resolved_by: report.resolved_by ? { id: report.resolved_by.id, username: report.resolved_by.username } : nil,
+            created_at: report.created_at
+          }
         end
 
         def user_activity(user)

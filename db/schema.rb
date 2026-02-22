@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_151118) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_22_153949) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -281,6 +281,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_151118) do
     t.index ["visibility"], name: "index_posts_on_visibility"
   end
 
+  create_table "reports", force: :cascade do |t|
+    t.text "admin_note"
+    t.datetime "created_at", null: false
+    t.string "reason", null: false
+    t.bigint "reportable_id", null: false
+    t.string "reportable_type", null: false
+    t.bigint "reporter_id", null: false
+    t.datetime "resolved_at"
+    t.bigint "resolved_by_id"
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable"
+    t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable_type_and_reportable_id"
+    t.index ["reporter_id", "reportable_type", "reportable_id"], name: "idx_reports_unique_per_user", unique: true
+    t.index ["reporter_id"], name: "index_reports_on_reporter_id"
+    t.index ["resolved_by_id"], name: "index_reports_on_resolved_by_id"
+    t.index ["status"], name: "index_reports_on_status"
+  end
+
   create_table "reposts", force: :cascade do |t|
     t.text "comment"
     t.datetime "created_at", null: false
@@ -457,6 +476,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_151118) do
   add_foreign_key "post_media", "posts"
   add_foreign_key "posts", "categories", column: "primary_category_id"
   add_foreign_key "posts", "users"
+  add_foreign_key "reports", "users", column: "reporter_id"
+  add_foreign_key "reports", "users", column: "resolved_by_id"
   add_foreign_key "reposts", "posts", column: "original_post_id"
   add_foreign_key "reposts", "users"
   add_foreign_key "user_login_logs", "users"

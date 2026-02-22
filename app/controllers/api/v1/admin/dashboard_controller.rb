@@ -53,8 +53,7 @@ module Api
         end
 
         def pending_reports_count
-          # Implement when reports table is added
-          0
+          Report.pending.count
         end
 
         def user_stats
