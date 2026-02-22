@@ -80,7 +80,30 @@ module Api
 
           log_admin_action('resolve_report', reports.first || build_log_target)
 
-          render json: { message: "#{count} reports resolved", resolved_count: count }
+          # Issue warning if requested (default: true)
+          warning_issued = false
+          if params[:warn_user] != false
+            reportable = find_reportable(params[:reportable_type], params[:reportable_id])
+            content_owner = find_content_owner(reportable)
+
+            if content_owner && content_owner != current_user
+              primary_reason = reports.reorder('').group(:reason).order(Arel.sql('COUNT(*) DESC')).limit(1).pluck(:reason).first || 'other'
+
+              UserWarning.create!(
+                user: content_owner,
+                warned_by: current_user,
+                reason: primary_reason,
+                description: params[:admin_note],
+                reportable_type: params[:reportable_type],
+                reportable_id: params[:reportable_id]
+              )
+
+              log_admin_action('warn_user', content_owner)
+              warning_issued = true
+            end
+          end
+
+          render json: { message: "#{count} reports resolved", resolved_count: count, warning_issued: warning_issued }
         end
 
         # POST /api/v1/admin/reports/:reportable_type/:reportable_id/dismiss
@@ -212,6 +235,15 @@ module Api
               user_id: reportable.user.id,
               post_id: reportable.original_post_id
             }
+          end
+        end
+
+        def find_content_owner(reportable)
+          return nil unless reportable
+
+          case reportable
+          when User then reportable
+          else reportable.respond_to?(:user) ? reportable.user : nil
           end
         end
 

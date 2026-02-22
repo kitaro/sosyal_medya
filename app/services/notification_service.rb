@@ -11,7 +11,9 @@ class NotificationService
     'post_edited'     => "%{actor} edited a post you reposted",
     'post_deleted'    => "%{actor} deleted a post you reposted",
     'new_message'     => "%{actor} sent you a message",
-    'content_moderated' => "Your post was removed for violating community guidelines"
+    'content_moderated' => "Your post was removed for violating community guidelines",
+    'content_warned'    => "You received a warning for violating community guidelines",
+    'account_suspended' => "Your account has been suspended due to repeated violations"
   }.freeze
 
   def self.notify(recipient:, actor:, notifiable:, type:)

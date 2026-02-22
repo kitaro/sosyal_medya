@@ -83,7 +83,8 @@ module Api
             preferences: @user.preference,
             login_history: recent_login_logs(@user),
             activity: user_activity(@user),
-            reports: { total: reports_count, pending: pending_reports }
+            reports: { total: reports_count, pending: pending_reports },
+            warnings: { total: @user.warnings_count }
           }
         end
 
@@ -182,6 +183,20 @@ module Api
           render json: {
             reports: @reports.map { |r| admin_report_json(r) },
             meta: pagination_meta(@reports)
+          }
+        end
+
+        # GET /api/v1/admin/users/:id/warnings
+        def warnings
+          @user = User.find(params[:id])
+          @warnings = @user.warnings
+                          .includes(:warned_by)
+                          .order(created_at: :desc)
+                          .page(params[:page]).per(20)
+
+          render json: {
+            warnings: @warnings.map { |w| admin_warning_json(w) },
+            meta: pagination_meta(@warnings)
           }
         end
 
@@ -340,6 +355,18 @@ module Api
             resolved_at: report.resolved_at,
             resolved_by: report.resolved_by ? { id: report.resolved_by.id, username: report.resolved_by.username } : nil,
             created_at: report.created_at
+          }
+        end
+
+        def admin_warning_json(warning)
+          {
+            id: warning.id,
+            reason: warning.reason,
+            description: warning.description,
+            reportable_type: warning.reportable_type,
+            reportable_id: warning.reportable_id,
+            warned_by: { id: warning.warned_by.id, username: warning.warned_by.username },
+            created_at: warning.created_at
           }
         end
 

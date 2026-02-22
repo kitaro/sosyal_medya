@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_153949) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_22_191043) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -415,6 +415,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_153949) do
     t.index ["user_id"], name: "index_user_tokens_on_user_id"
   end
 
+  create_table "user_warnings", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "reason", null: false
+    t.bigint "reportable_id"
+    t.string "reportable_type"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.bigint "warned_by_id", null: false
+    t.index ["reportable_type", "reportable_id"], name: "index_user_warnings_on_reportable"
+    t.index ["user_id", "created_at"], name: "index_user_warnings_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_user_warnings_on_user_id"
+    t.index ["warned_by_id"], name: "index_user_warnings_on_warned_by_id"
+  end
+
   create_table "username_histories", force: :cascade do |t|
     t.datetime "changed_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
     t.string "changed_ip_address"
@@ -440,6 +455,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_153949) do
     t.string "password_digest", null: false
     t.datetime "updated_at", null: false
     t.string "username", null: false
+    t.integer "warnings_count", default: 0, null: false
     t.index "lower((username)::text)", name: "index_users_on_lower_username", unique: true
     t.index ["account_status"], name: "index_users_on_account_status"
     t.index ["email"], name: "index_users_on_email", unique: true
@@ -485,5 +501,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_153949) do
   add_foreign_key "user_profiles", "users"
   add_foreign_key "user_stats", "users"
   add_foreign_key "user_tokens", "users"
+  add_foreign_key "user_warnings", "users"
+  add_foreign_key "user_warnings", "users", column: "warned_by_id"
   add_foreign_key "username_histories", "users"
 end

@@ -171,6 +171,7 @@ Rails.application.routes.draw do
             get 'comments'
             get 'categories'
             get 'reports'
+            get 'warnings'
             post 'suspend'
             post 'activate'
             post 'restore'
