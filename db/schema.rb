@@ -325,7 +325,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_21_130001) do
   end
 
   create_table "user_stats", force: :cascade do |t|
-    t.integer "bookmarks_received_count"
+    t.integer "bookmarks_received_count", default: 0, null: false
     t.integer "comments_received_count", default: 0, null: false
     t.datetime "created_at", null: false
     t.integer "followers_count", default: 0, null: false
