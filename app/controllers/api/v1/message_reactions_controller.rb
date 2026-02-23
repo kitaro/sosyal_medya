@@ -5,6 +5,8 @@ module Api
 
       # POST /api/v1/messages/:message_id/reactions
       def create
+        return unless check_reaction_rate_limit!
+
         conversation = @message.conversation
 
         # Aynı emoji zaten varsa — toggle (kaldır)
@@ -68,6 +70,20 @@ module Api
       end
 
       private
+
+      MAX_REACTIONS_PER_MINUTE = 30
+
+      def check_reaction_rate_limit!
+        cache_key = "reaction_rate:#{current_user.id}"
+        count = Rails.cache.increment(cache_key, 1, expires_in: 1.minute)
+
+        if count > MAX_REACTIONS_PER_MINUTE
+          render json: { error: 'rate_limited' }, status: :too_many_requests
+          return false
+        end
+
+        true
+      end
 
       def set_message
         @message = Message.joins(conversation: :conversation_participants)

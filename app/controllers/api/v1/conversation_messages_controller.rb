@@ -122,17 +122,11 @@ module Api
 
       def check_message_rate_limit!
         cache_key = "msg_rate:#{current_user.id}:#{@conversation.id}"
-        count = Rails.cache.read(cache_key).to_i
+        count = Rails.cache.increment(cache_key, 1, expires_in: 1.minute)
 
-        if count >= MAX_MESSAGES_PER_MINUTE
+        if count > MAX_MESSAGES_PER_MINUTE
           render json: { error: 'rate_limited' }, status: :too_many_requests
           return false
-        end
-
-        if count == 0
-          Rails.cache.write(cache_key, 1, expires_in: 1.minute)
-        else
-          Rails.cache.increment(cache_key)
         end
 
         true
