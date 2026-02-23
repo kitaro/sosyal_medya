@@ -129,16 +129,21 @@ Rails.application.routes.draw do
         end
       end
 
+      # Hashtags
+      resources :hashtags, only: [:show], param: :name
+
       # Search
       get 'search', to: 'search#index'
       get 'search/users', to: 'search#users'
       get 'search/posts', to: 'search#posts'
       get 'search/categories', to: 'search#categories'
+      get 'search/hashtags', to: 'search#hashtags'
 
       # Trending
       get 'trending/posts', to: 'trending#posts'
       get 'trending/users', to: 'trending#users'
       get 'trending/categories', to: 'trending#categories'
+      get 'trending/hashtags', to: 'trending#hashtags'
 
       # Feed
       get 'feed', to: 'posts#index'

@@ -4,6 +4,8 @@ class Post < ApplicationRecord
 
   has_many :post_categories, dependent: :destroy
   has_many :categories, through: :post_categories
+  has_many :post_hashtags, dependent: :destroy
+  has_many :hashtags, through: :post_hashtags
   has_many :post_images, dependent: :destroy
   has_many :post_media, dependent: :destroy
   has_many :comments, dependent: :destroy

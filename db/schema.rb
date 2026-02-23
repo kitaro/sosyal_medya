@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_071653) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_23_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -168,6 +168,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_071653) do
     t.index ["status"], name: "index_followships_on_status"
   end
 
+  create_table "hashtags", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "name", null: false
+    t.integer "posts_count", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_hashtags_on_name", unique: true
+  end
+
   create_table "likes", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.bigint "post_id", null: false
@@ -250,6 +258,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_071653) do
     t.index ["post_id"], name: "index_post_events_on_post_id"
     t.index ["user_id", "post_id", "event_type", "created_at"], name: "index_post_events_dedup"
     t.index ["user_id"], name: "index_post_events_on_user_id"
+  end
+
+  create_table "post_hashtags", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.bigint "hashtag_id", null: false
+    t.bigint "post_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["hashtag_id", "post_id"], name: "index_post_hashtags_on_hashtag_id_and_post_id"
+    t.index ["hashtag_id"], name: "index_post_hashtags_on_hashtag_id"
+    t.index ["post_id", "hashtag_id"], name: "index_post_hashtags_on_post_id_and_hashtag_id", unique: true
+    t.index ["post_id"], name: "index_post_hashtags_on_post_id"
   end
 
   create_table "post_images", force: :cascade do |t|
@@ -516,6 +535,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_071653) do
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "post_categories", "categories"
   add_foreign_key "post_categories", "posts"
+  add_foreign_key "post_hashtags", "hashtags"
+  add_foreign_key "post_hashtags", "posts"
   add_foreign_key "post_images", "posts"
   add_foreign_key "post_media", "posts"
   add_foreign_key "posts", "categories", column: "primary_category_id"

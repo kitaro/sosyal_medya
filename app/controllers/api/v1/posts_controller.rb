@@ -110,6 +110,8 @@ module Api
           end
         end
 
+        HashtagService.sync(@post)
+
         NotifyMentionsJob.perform_later(
           text: @post.content, actor_id: current_user.id,
           notifiable_type: 'Post', notifiable_id: @post.id
@@ -160,6 +162,8 @@ module Api
             end
           end
         end
+
+        HashtagService.sync(@post)
 
         NotifyRepostersJob.perform_later(post_id: @post.id, actor_id: current_user.id, type: 'post_edited') if @post.reposts.exists?
 

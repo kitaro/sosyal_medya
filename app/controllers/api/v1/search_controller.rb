@@ -1,14 +1,14 @@
 module Api
   module V1
     class SearchController < ApplicationController
-      skip_before_action :authenticate_user!, only: [:index, :users, :posts, :categories]
+      skip_before_action :authenticate_user!, only: [:index, :users, :posts, :categories, :hashtags]
 
       # GET /api/v1/search?q=query
       def index
         query = params[:q].to_s.strip.first(100)
 
         if query.blank?
-          render json: { users: [], posts: [], categories: [] }
+          render json: { users: [], posts: [], categories: [], hashtags: [] }
           return
         end
 
@@ -35,10 +35,15 @@ module Api
                              .order(posts_count: :desc)
                              .limit(5)
 
+        @hashtags = Hashtag.where('name ILIKE ?', "%#{query.downcase(:turkic)}%")
+                           .order(posts_count: :desc)
+                           .limit(5)
+
         render json: {
           users: @users.map { |u| serialize_user_card(u) },
           posts: @posts.map { |p| serialize_post(p, include_category: true, include_media: true) },
-          categories: @categories.map { |c| serialize_category(c, detailed: true) }
+          categories: @categories.map { |c| serialize_category(c, detailed: true) },
+          hashtags: @hashtags.map { |h| serialize_hashtag(h) }
         }
       end
 
@@ -131,6 +136,26 @@ module Api
         render json: {
           categories: @categories.map { |c| serialize_category(c, detailed: true) },
           meta: pagination_meta(@categories)
+        }
+      end
+
+      # GET /api/v1/search/hashtags?q=query
+      def hashtags
+        query = params[:q].to_s.strip.first(100)
+
+        @hashtags = Hashtag.all
+
+        if query.present?
+          @hashtags = @hashtags.where('name ILIKE ?', "%#{query.downcase(:turkic)}%")
+        end
+
+        @hashtags = @hashtags.order(posts_count: :desc)
+                             .page(params[:page])
+                             .per(20)
+
+        render json: {
+          hashtags: @hashtags.map { |h| serialize_hashtag(h) },
+          meta: pagination_meta(@hashtags)
         }
       end
 

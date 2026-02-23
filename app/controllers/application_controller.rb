@@ -7,6 +7,7 @@ class ApplicationController < ActionController::API
   include PostSerializer
   include ConversationSerializer
   include MessageSerializer
+  include HashtagSerializer
 
   before_action :set_locale
   before_action :authenticate_user!

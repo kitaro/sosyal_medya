@@ -53,6 +53,20 @@ module Api
         }
       end
 
+      # GET /api/v1/trending/hashtags
+      def hashtags
+        data = Rails.cache.fetch("trending:hashtags", expires_in: 5.minutes) do
+          tags = Hashtag.trending(limit: 10)
+          {
+            hashtags: tags.map { |h|
+              serialize_hashtag(h).merge(recent_count: h.recent_count.to_i)
+            }
+          }
+        end
+
+        render json: data
+      end
+
       # GET /api/v1/trending/categories
       def categories
         data = Rails.cache.fetch("trending:categories", expires_in: 5.minutes) do
