@@ -98,7 +98,12 @@ module Api
           @posts = @user.posts
                        .with_deleted
                        .includes(:primary_category, :categories)
-                       .order(created_at: :desc)
+
+          if params[:visibility].present? && %w[public followers private].include?(params[:visibility])
+            @posts = @posts.where(visibility: params[:visibility])
+          end
+
+          @posts = @posts.order(Arel.sql('pinned_at IS NULL, pinned_at DESC, created_at DESC'))
                        .page(params[:page])
                        .per(20)
 
@@ -114,6 +119,7 @@ module Api
                 comments_count: post.comments_count,
                 reposts_count: post.reposts_count,
                 is_deleted: post.deleted?,
+                pinned_at: post.pinned_at,
                 created_at: post.created_at,
                 category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, system: post.primary_category.system_category? } : nil,
                 additional_categories: post.categories.map { |c| { id: c.id, name: c.name, system: c.system_category? } }

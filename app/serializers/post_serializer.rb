@@ -65,6 +65,7 @@ module PostSerializer
       data[:preview_comments] = comments.map { |c| serialize_comment_mini(c) }
     end
 
+    data[:pinned_at] = post.pinned_at
     data[:is_owner] = (current_user&.id == post.user_id) if current_user
 
     data
@@ -132,6 +133,7 @@ module PostSerializer
       data[:preview_comments] = comments.map { |c| serialize_comment_mini(c) }
     end
 
+    data[:pinned_at] = post.pinned_at
     data[:is_owner] = (current_user&.id == post.user_id) if current_user
 
     data

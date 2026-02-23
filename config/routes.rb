@@ -78,6 +78,10 @@ Rails.application.routes.draw do
           # Bookmark
           post 'bookmark', to: 'bookmarks#create'
           delete 'bookmark', to: 'bookmarks#unbookmark'
+
+          # Pin
+          post 'pin', to: 'posts#pin'
+          delete 'pin', to: 'posts#unpin'
         end
 
         # Comments

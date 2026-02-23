@@ -236,6 +236,7 @@ module Api
             comments_count: post.comments_count,
             reposts_count: post.reposts_count,
             is_deleted: post.deleted?,
+            pinned_at: post.pinned_at,
             created_at: post.created_at,
             user: {
               id: post.user.id,

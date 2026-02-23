@@ -192,6 +192,24 @@ module Api
         render json: { message: "Post deleted successfully" }
       end
 
+      # POST /api/v1/posts/:id/pin
+      def pin
+        @post = Post.find_by_short_code_or_id!(params[:id])
+        return render json: { error: 'Unauthorized' }, status: :forbidden unless current_user&.id == @post.user_id
+
+        @post.pin!
+        render json: { message: 'Post pinned', pinned_at: @post.pinned_at }
+      end
+
+      # DELETE /api/v1/posts/:id/pin
+      def unpin
+        @post = Post.find_by_short_code_or_id!(params[:id])
+        return render json: { error: 'Unauthorized' }, status: :forbidden unless current_user&.id == @post.user_id
+
+        @post.unpin!
+        render json: { message: 'Post unpinned' }
+      end
+
       private
 
       def post_params

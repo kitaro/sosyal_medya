@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_22_210933) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_23_071653) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -281,6 +281,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_210933) do
     t.datetime "deleted_at"
     t.boolean "is_edited"
     t.integer "likes_count", default: 0, null: false
+    t.datetime "pinned_at"
     t.bigint "primary_category_id", null: false
     t.integer "reposts_count", default: 0, null: false
     t.tsvector "search_vector"
@@ -293,6 +294,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_22_210933) do
     t.index ["primary_category_id"], name: "index_posts_on_primary_category_id"
     t.index ["search_vector"], name: "idx_posts_search_vector", using: :gin
     t.index ["short_code"], name: "index_posts_on_short_code", unique: true
+    t.index ["user_id", "pinned_at"], name: "index_posts_on_user_pinned", where: "(pinned_at IS NOT NULL)"
     t.index ["user_id", "visibility", "created_at"], name: "idx_posts_user_vis_created", order: { created_at: :desc }
     t.index ["user_id"], name: "index_posts_on_user_id"
     t.index ["visibility", "created_at"], name: "index_posts_on_visibility_and_created_at", order: { created_at: :desc }

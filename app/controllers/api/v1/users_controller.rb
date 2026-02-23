@@ -291,17 +291,38 @@ module Api
         comments_map = preload_preview_comments(post_ids)
         following_ids_set = preload_following_ids(current_user)
 
+        serialized_posts = feed_rows.filter_map do |row|
+          post = posts_map[row['post_id']]
+          next unless post
+          next if post.deleted? && row['repost_user_id'].blank?
+          entry = serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
+                            reposted_ids: reposted_ids, following_ids: following_ids_set,
+                            preview_comments_map: comments_map)
+          entry[:bookmarks_received_count] = row['bookmarks_received_count'].to_i if row['bookmarks_received_count']
+          entry
+        end
+
+        # Sayfa 1'de pinned post'u en üste al (sadece posts veya default tab)
+        if page == 1 && !%w[reposts received_bookmarks].include?(params[:type].to_s)
+          pinned_post = Post.where(user_id: user_id).where.not(pinned_at: nil)
+                            .includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
+                            .first
+          if pinned_post
+            # Listede zaten varsa kaldır
+            serialized_posts.reject! { |p| p[:id] == pinned_post.id && p[:feed_item_key]&.start_with?('post-') }
+            # Pinned post'u serialize edip başa ekle
+            pinned_liked, pinned_bookmarked, pinned_reposted = preload_current_user_state_from_ids([pinned_post.id], current_user)
+            pinned_comments = preload_preview_comments([pinned_post.id])
+            pinned_row = { 'post_id' => pinned_post.id, 'feed_time' => pinned_post.created_at, 'repost_user_id' => nil }
+            pinned_entry = serialize_feed_row(pinned_post, pinned_row, liked_ids: pinned_liked, bookmarked_ids: pinned_bookmarked,
+                                             reposted_ids: pinned_reposted, following_ids: following_ids_set,
+                                             preview_comments_map: pinned_comments)
+            serialized_posts.unshift(pinned_entry)
+          end
+        end
+
         render json: {
-          posts: feed_rows.filter_map do |row|
-            post = posts_map[row['post_id']]
-            next unless post
-            next if post.deleted? && row['repost_user_id'].blank?
-            entry = serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
-                              reposted_ids: reposted_ids, following_ids: following_ids_set,
-                              preview_comments_map: comments_map)
-            entry[:bookmarks_received_count] = row['bookmarks_received_count'].to_i if row['bookmarks_received_count']
-            entry
-          end,
+          posts: serialized_posts,
           meta: feed_pagination_meta(page, per_page, has_next_page)
         }
       end

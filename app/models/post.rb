@@ -21,6 +21,7 @@ class Post < ApplicationRecord
   validates :content, length: { maximum: 5000 }, allow_blank: true
   validates :visibility, inclusion: { in: %w[public followers private] }
 
+  scope :pinned, -> { where.not(pinned_at: nil) }
   scope :from_active_users, -> { where(user_id: User.where(account_status: 'active').select(:id)) }
   scope :visible_to_public, -> { from_active_users.where(visibility: 'public') }
   scope :recent, -> { order(created_at: :desc) }
@@ -107,6 +108,21 @@ class Post < ApplicationRecord
 
   def reposted_by?(user)
     reposts.exists?(user_id: user.id)
+  end
+
+  def pinned?
+    pinned_at.present?
+  end
+
+  def pin!
+    transaction do
+      self.class.where(user_id: user_id).where.not(pinned_at: nil).update_all(pinned_at: nil)
+      update!(pinned_at: Time.current)
+    end
+  end
+
+  def unpin!
+    update!(pinned_at: nil)
   end
 
   def soft_delete!
