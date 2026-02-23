@@ -10,9 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_23_140019) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+  enable_extension "pg_trgm"
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.bigint "blob_id", null: false
@@ -99,6 +100,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_120000) do
     t.index "lower((slug)::text)", name: "index_categories_on_lower_slug", unique: true
     t.index ["name", "user_id"], name: "index_categories_on_name_and_user_id", unique: true, where: "(user_id IS NOT NULL)"
     t.index ["name"], name: "index_categories_on_name", unique: true, where: "(user_id IS NULL)"
+    t.index ["name"], name: "index_categories_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["slug"], name: "index_categories_on_slug"
     t.index ["user_id"], name: "index_categories_on_user_id"
   end
@@ -174,6 +176,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_120000) do
     t.integer "posts_count", default: 0, null: false
     t.datetime "updated_at", null: false
     t.index ["name"], name: "index_hashtags_on_name", unique: true
+    t.index ["name"], name: "index_hashtags_on_name_trgm", opclass: :gin_trgm_ops, using: :gin
   end
 
   create_table "likes", force: :cascade do |t|
@@ -309,6 +312,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_120000) do
     t.bigint "user_id", null: false
     t.string "visibility", default: "public", null: false
     t.index "lower((short_code)::text)", name: "index_posts_on_lower_short_code", unique: true
+    t.index ["content"], name: "index_posts_on_content_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["created_at"], name: "index_posts_on_created_at"
     t.index ["primary_category_id"], name: "index_posts_on_primary_category_id"
     t.index ["search_vector"], name: "idx_posts_search_vector", using: :gin
@@ -504,8 +508,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_120000) do
     t.index "to_tsvector('simple'::regconfig, (COALESCE(username, ''::character varying))::text)", name: "idx_users_search_username", using: :gin
     t.index ["account_status"], name: "index_users_on_account_status"
     t.index ["email"], name: "index_users_on_email", unique: true
+    t.index ["email"], name: "index_users_on_email_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["is_admin"], name: "index_users_on_is_admin"
     t.index ["username"], name: "index_users_on_username", unique: true
+    t.index ["username"], name: "index_users_on_username_trgm", opclass: :gin_trgm_ops, using: :gin
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
