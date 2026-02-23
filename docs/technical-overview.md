@@ -408,7 +408,50 @@ HTTP İsteği
 - Admin uyarısı verdiğinde kullanıcıya otomatik bildirim
 - Otomatik askıya almada ek bildirim
 
-### 2.8 Performans Optimizasyonları
+### 2.8 Yönetim Paneli (Admin)
+
+7 admin controller, tam kapsamlı yönetim paneli.
+
+**Admin Endpoint'leri:**
+| Metot | Yol | İşlev |
+|-------|-----|-------|
+| GET | /admin/dashboard | İstatistikler (kullanıcı, post, yorum, beğeni, kategori) |
+| GET | /admin/users | Kullanıcı listesi (arama, filtreleme, sıralama) |
+| GET | /admin/users/:id | Kullanıcı detayı (profil, istatistik, raporlar) |
+| POST | /admin/users/:id/suspend | Hesap askıya alma (süreli/kalıcı) |
+| POST | /admin/users/:id/activate | Hesabı aktifleştirme |
+| DELETE | /admin/users/:id/delete_account | Hesap soft-delete |
+| GET | /admin/reports | Rapor listesi (tür/durum filtresi) |
+| GET | /admin/reports/:type/:id | Rapor detayı (tüm şikayetler) |
+| POST | /admin/reports/:type/:id/resolve | Rapor çözme + uyarı verme |
+| POST | /admin/reports/:type/:id/dismiss | Rapor reddetme |
+| GET | /admin/action_logs | Yönetici eylem denetim kaydı |
+
+**Mesajlaşma Moderasyonu:**
+
+Admin panelinde mesajlaşma moderasyonu rapor sistemi üzerinden çalışır:
+
+- Kullanıcılar konuşmaları raporlayabilir (Post, Comment, User, Repost, **Conversation**)
+- Admin rapor detayında konuşma özetini görür: `group_name`, `participant_count`, `created_by`
+- Rapor çözüldüğünde konuşma oluşturucusuna (`created_by`) otomatik uyarı verilir
+- Uyarı → kademeli yaptırım sistemi devreye girer (3/6/9 uyarı eşikleri)
+- Hesap askıya alındığında kullanıcı mesajlaşma dahil tüm özelliklere erişimi kaybeder
+- Tüm admin eylemleri `AdminActionLog`'a kaydedilir (IP adresi dahil)
+
+**Rapor Çözüm Akışı (Konuşma):**
+```
+Admin: POST /admin/reports/Conversation/123/resolve
+    │  { admin_note: "Spam grubu", warn_user: true }
+    │
+    ▼
+[1] Tüm bekleyen raporlar → status: 'resolved'
+[2] Konuşma sahibine (created_by) UserWarning oluşturulur
+[3] Uyarı bildirimi gönderilir (ADMIN_TYPES muafiyetiyle)
+[4] Eşik kontrolü: 3+ uyarı → otomatik askıya alma
+[5] AdminActionLog kaydı oluşturulur
+```
+
+### 2.9 Performans Optimizasyonları
 
 | Sorun | Çözüm |
 |-------|-------|
