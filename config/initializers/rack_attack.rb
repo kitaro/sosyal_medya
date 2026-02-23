@@ -101,6 +101,13 @@ Rack::Attack.throttle("search/ip", limit: 20, period: 1.minute) do |req|
 end
 
 # ------------------------------------------------
+# Mesaj gönderme: 30 / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("messages/ip", limit: 30, period: 1.minute) do |req|
+  req.ip if req.path.match?(%r{/api/v1/conversations/\d+/messages}) && req.post?
+end
+
+# ------------------------------------------------
 # Throttle response: 429 Too Many Requests
 # ------------------------------------------------
 Rack::Attack.throttled_responder = lambda do |request|

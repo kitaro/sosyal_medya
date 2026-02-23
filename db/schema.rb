@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_140019) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_23_223043) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -130,6 +130,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_140019) do
   end
 
   create_table "conversation_participants", force: :cascade do |t|
+    t.datetime "accepted_at"
     t.bigint "conversation_id", null: false
     t.datetime "created_at", null: false
     t.datetime "last_read_at"
@@ -139,6 +140,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_140019) do
     t.bigint "user_id", null: false
     t.index ["conversation_id", "user_id"], name: "idx_conv_participants_unique", unique: true
     t.index ["conversation_id"], name: "index_conversation_participants_on_conversation_id"
+    t.index ["user_id", "accepted_at", "left_at"], name: "idx_conv_part_user_accepted_left"
     t.index ["user_id", "conversation_id"], name: "idx_conv_part_user_conv"
     t.index ["user_id", "left_at"], name: "idx_conv_participants_active"
     t.index ["user_id"], name: "index_conversation_participants_on_user_id"
@@ -213,11 +215,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_140019) do
     t.text "content"
     t.bigint "conversation_id", null: false
     t.datetime "created_at", null: false
+    t.datetime "deleted_at"
     t.string "message_type", default: "text", null: false
     t.bigint "sender_id", null: false
     t.datetime "updated_at", null: false
     t.index ["conversation_id", "created_at"], name: "idx_messages_conv_created", order: { created_at: :desc }
     t.index ["conversation_id"], name: "index_messages_on_conversation_id"
+    t.index ["deleted_at"], name: "index_messages_on_deleted_at", where: "(deleted_at IS NOT NULL)"
     t.index ["sender_id"], name: "index_messages_on_sender_id"
   end
 

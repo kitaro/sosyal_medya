@@ -1,7 +1,7 @@
 module Api
   module V1
     class ConversationMessagesController < ApplicationController
-      before_action :set_conversation
+      before_action :set_conversation, only: [:create]
 
       # POST /api/v1/conversations/:conversation_id/messages
       def create
@@ -9,6 +9,12 @@ module Api
 
         unless participant
           render json: { error: 'You are not a participant of this conversation' }, status: :forbidden
+          return
+        end
+
+        # Yeni hesap / e-posta doğrulanmamış kontrolü
+        unless can_send_dm?
+          render json: { error: 'dm_account_restricted' }, status: :forbidden
           return
         end
 
@@ -20,6 +26,9 @@ module Api
             return
           end
         end
+
+        # Per-user per-conversation rate limit: 10 mesaj / dakika
+        return unless check_message_rate_limit!
 
         message = @conversation.messages.build(
           sender: current_user,
@@ -53,17 +62,48 @@ module Api
           # DM unread count cache invalidate (muted olsa da sayacı güncelle)
           Rails.cache.delete("user:#{cp.user_id}:unread_dm_count")
 
+          # Pending request ise request count cache'ini de invalidate et
+          if cp.pending?
+            Rails.cache.delete("user:#{cp.user_id}:unread_dm_request_count")
+          end
+
           next if cp.muted
 
-          # Kullanıcı kanalına okunmamış sayı güncelle
+          # Pending → new_dm_request, accepted → new_dm
+          notification_type = cp.pending? ? 'new_dm_request' : 'new_dm'
+
           UserNotificationChannel.broadcast_to(cp.user, {
-            type: 'new_dm',
+            type: notification_type,
             conversation_id: @conversation.id,
             message: serialize_message_compact(message)
           })
         end
 
         render json: { message: serialized }, status: :created
+      end
+
+      # DELETE /api/v1/messages/:id
+      def destroy
+        message = Message.joins(conversation: :conversation_participants)
+                         .where(conversation_participants: { user_id: current_user.id, left_at: nil })
+                         .find(params[:id])
+
+        authorize message
+
+        if message.deleted?
+          render json: { error: 'Message already deleted' }, status: :unprocessable_entity
+          return
+        end
+
+        conversation = message.conversation
+        message.soft_delete!
+
+        ConversationChannel.broadcast_to(conversation, {
+          type: 'message_deleted',
+          message_id: message.id
+        })
+
+        render json: { message: 'Message deleted' }
       end
 
       private
@@ -76,6 +116,26 @@ module Api
 
       def message_params
         params.require(:message).permit(:content, image_urls: [])
+      end
+
+      MAX_MESSAGES_PER_MINUTE = 10
+
+      def check_message_rate_limit!
+        cache_key = "msg_rate:#{current_user.id}:#{@conversation.id}"
+        count = Rails.cache.read(cache_key).to_i
+
+        if count >= MAX_MESSAGES_PER_MINUTE
+          render json: { error: 'rate_limited' }, status: :too_many_requests
+          return false
+        end
+
+        if count == 0
+          Rails.cache.write(cache_key, 1, expires_in: 1.minute)
+        else
+          Rails.cache.increment(cache_key)
+        end
+
+        true
       end
     end
   end

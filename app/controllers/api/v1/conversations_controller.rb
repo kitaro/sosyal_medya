@@ -1,11 +1,12 @@
 module Api
   module V1
     class ConversationsController < ApplicationController
-      before_action :set_conversation, only: [:show, :destroy, :read, :new_messages, :mute]
+      before_action :set_conversation, only: [:show, :update, :destroy, :read, :new_messages, :mute, :add_members, :remove_member, :accept, :reject]
 
       # GET /api/v1/conversations
       def index
-        conversations = Conversation.for_user(current_user)
+        base = params[:filter] == 'requests' ? Conversation.requests_for_user(current_user) : Conversation.inbox_for_user(current_user)
+        conversations = base
                                      .ordered
                                      .includes(conversation_participants: { user: :user_profile })
                                      .page(params[:page]).per(20)
@@ -51,6 +52,12 @@ module Api
           return
         end
 
+        # Yeni hesap / e-posta doğrulanmamış kontrolü
+        unless can_send_dm?
+          render json: { error: 'dm_account_restricted' }, status: :forbidden
+          return
+        end
+
         target_users = User.active.where(id: user_ids).includes(:user_preference)
         if target_users.size != user_ids.size
           render json: { error: 'One or more users not found' }, status: :not_found
@@ -88,7 +95,13 @@ module Api
 
           # Katılımcıları ekle (kendisi dahil)
           ([current_user.id] + user_ids).each do |uid|
-            conversation.conversation_participants.create!(user_id: uid)
+            is_self = uid == current_user.id
+            needs_request = !is_group && !is_self && dm_needs_request?(target_users.find { |u| u.id == uid })
+
+            conversation.conversation_participants.create!(
+              user_id: uid,
+              accepted_at: needs_request ? nil : Time.current
+            )
           end
         end
 
@@ -103,18 +116,38 @@ module Api
       def show
         # Mesajları paginated döndür
         messages = @conversation.messages
-                                .includes(:sender, :message_images, :message_reactions)
+                                .includes(:sender, :message_images, message_reactions: :user)
                                 .order(created_at: :desc)
                                 .page(params[:page]).per(30)
 
-        # Okundu işaretle
+        # Okundu işaretle + cache temizle
         participant = @conversation.conversation_participants.find_by(user_id: current_user.id)
         participant&.mark_as_read!
+        Rails.cache.delete("user:#{current_user.id}:unread_dm_count")
 
         render json: {
           conversation: serialize_conversation_detail(@conversation, current_user, unread_count: 0),
           messages: messages.map { |m| serialize_message(m) },
           meta: pagination_meta(messages)
+        }
+      end
+
+      # PATCH /api/v1/conversations/:id
+      def update
+        unless @conversation.is_group
+          render json: { error: 'Only group conversations can be updated' }, status: :unprocessable_entity
+          return
+        end
+
+        unless @conversation.created_by_id == current_user.id
+          render json: { error: 'Only the group creator can update group info' }, status: :forbidden
+          return
+        end
+
+        @conversation.update!(group_name: params[:group_name])
+
+        render json: {
+          conversation: serialize_conversation_detail(@conversation, current_user)
         }
       end
 
@@ -128,17 +161,21 @@ module Api
         end
 
         if @conversation.is_group
-          # Gruptan ayrıl
-          participant.update!(left_at: Time.current)
-
-          # Sistem mesajı
-          Message.create!(
+          # Sistem mesajı — left_at'tan önce olmalı (sender aktif katılımcı validasyonu)
+          sys_msg = Message.create!(
             conversation: @conversation,
             sender: current_user,
-            content: "#{current_user.username} left the conversation",
+            content: { action: 'user_left', username: current_user.username }.to_json,
             message_type: 'system'
           )
 
+          # Gruptan ayrıl
+          participant.update!(left_at: Time.current)
+
+          ConversationChannel.broadcast_to(@conversation, {
+            type: 'new_message',
+            message: serialize_message(sys_msg)
+          })
           ConversationChannel.broadcast_to(@conversation, {
             type: 'participant_left',
             user_id: current_user.id,
@@ -177,7 +214,7 @@ module Api
         return render(json: { messages: [] }) unless since
 
         msgs = @conversation.messages
-                             .includes(:sender, :message_images, :message_reactions)
+                             .includes(:sender, :message_images, message_reactions: :user)
                              .where('messages.created_at > ?', since)
                              .order(created_at: :asc)
                              .limit(50)
@@ -190,6 +227,7 @@ module Api
         total = Rails.cache.fetch("user:#{current_user.id}:unread_dm_count", expires_in: 2.minutes) do
           Message.joins(conversation: :conversation_participants)
                  .where(conversation_participants: { user_id: current_user.id, left_at: nil })
+                 .where.not(conversation_participants: { accepted_at: nil })
                  .where.not(sender_id: current_user.id)
                  .where(
                    'messages.created_at > COALESCE(conversation_participants.last_read_at, ?)',
@@ -199,6 +237,177 @@ module Api
         end
 
         render json: { unread_count: total }
+      end
+
+      # POST /api/v1/conversations/:id/add_members
+      def add_members
+        unless @conversation.is_group
+          render json: { error: 'Can only add members to group conversations' }, status: :unprocessable_entity
+          return
+        end
+
+        unless @conversation.created_by_id == current_user.id
+          render json: { error: 'Only the group creator can add members' }, status: :forbidden
+          return
+        end
+
+        user_ids = Array(params[:user_ids]).map(&:to_i).uniq
+        user_ids.reject! { |id| id == current_user.id }
+
+        if user_ids.empty?
+          render json: { error: 'At least one user is required' }, status: :unprocessable_entity
+          return
+        end
+
+        target_users = User.active.where(id: user_ids).includes(:user_preference, :user_profile)
+        if target_users.size != user_ids.size
+          render json: { error: 'One or more users not found' }, status: :not_found
+          return
+        end
+
+        target_users.each do |target|
+          unless can_dm?(target)
+            render json: { error: "#{target.username} does not accept messages from you" }, status: :forbidden
+            return
+          end
+        end
+
+        added_users = []
+        system_messages = []
+        active_ids = @conversation.conversation_participants.where(left_at: nil).pluck(:user_id)
+
+        ActiveRecord::Base.transaction do
+          target_users.each do |target|
+            next if active_ids.include?(target.id)
+
+            # Daha önce ayrılmış mı?
+            existing = @conversation.conversation_participants.find_by(user_id: target.id)
+            if existing
+              existing.update!(left_at: nil)
+            else
+              @conversation.conversation_participants.create!(user_id: target.id)
+            end
+
+            sys_msg = Message.create!(
+              conversation: @conversation,
+              sender: current_user,
+              content: { action: 'user_added', username: target.username }.to_json,
+              message_type: 'system'
+            )
+
+            added_users << target
+            system_messages << sys_msg
+          end
+        end
+
+        system_messages.each do |msg|
+          ConversationChannel.broadcast_to(@conversation, {
+            type: 'new_message',
+            message: serialize_message(msg)
+          })
+        end
+
+        added_users.each do |u|
+          ConversationChannel.broadcast_to(@conversation, {
+            type: 'participant_added',
+            user: serialize_user_mini(u)
+          })
+        end
+
+        @conversation.reload
+        render json: {
+          conversation: serialize_conversation_detail(@conversation, current_user)
+        }
+      end
+
+      # POST /api/v1/conversations/:id/remove_member
+      def remove_member
+        unless @conversation.is_group
+          render json: { error: 'Can only remove members from group conversations' }, status: :unprocessable_entity
+          return
+        end
+
+        unless @conversation.created_by_id == current_user.id
+          render json: { error: 'Only the group creator can remove members' }, status: :forbidden
+          return
+        end
+
+        user_id = params[:user_id].to_i
+        if user_id == current_user.id
+          render json: { error: 'Cannot remove yourself' }, status: :unprocessable_entity
+          return
+        end
+
+        participant = @conversation.conversation_participants.find_by(user_id: user_id, left_at: nil)
+        unless participant
+          render json: { error: 'User is not an active member' }, status: :not_found
+          return
+        end
+
+        removed_user = participant.user
+
+        # Sistem mesajı — left_at'tan önce (sender aktif katılımcı validasyonu)
+        sys_msg = Message.create!(
+          conversation: @conversation,
+          sender: current_user,
+          content: { action: 'user_removed', username: removed_user.username }.to_json,
+          message_type: 'system'
+        )
+
+        participant.update!(left_at: Time.current)
+
+        ConversationChannel.broadcast_to(@conversation, {
+          type: 'new_message',
+          message: serialize_message(sys_msg)
+        })
+        ConversationChannel.broadcast_to(@conversation, {
+          type: 'participant_removed',
+          user_id: removed_user.id,
+          username: removed_user.username
+        })
+
+        render json: { message: 'Member removed' }
+      end
+
+      # POST /api/v1/conversations/:id/accept
+      def accept
+        participant = @conversation.conversation_participants.find_by!(user_id: current_user.id)
+
+        if participant.accepted_at.present?
+          render json: { error: 'Already accepted' }, status: :unprocessable_entity
+          return
+        end
+
+        participant.accept!
+        Rails.cache.delete("user:#{current_user.id}:unread_dm_request_count")
+
+        render json: {
+          conversation: serialize_conversation_detail(@conversation, current_user)
+        }
+      end
+
+      # POST /api/v1/conversations/:id/reject
+      def reject
+        participant = @conversation.conversation_participants.find_by!(user_id: current_user.id)
+
+        if participant.accepted_at.present?
+          render json: { error: 'Already accepted' }, status: :unprocessable_entity
+          return
+        end
+
+        participant.update!(left_at: Time.current)
+        Rails.cache.delete("user:#{current_user.id}:unread_dm_request_count")
+
+        render json: { message: 'Request rejected' }
+      end
+
+      # GET /api/v1/conversations/request_count
+      def request_count
+        count = Rails.cache.fetch("user:#{current_user.id}:unread_dm_request_count", expires_in: 2.minutes) do
+          Conversation.requests_for_user(current_user).count
+        end
+
+        render json: { request_count: count }
       end
 
       # POST /api/v1/conversations/:id/mute
@@ -215,6 +424,11 @@ module Api
         @conversation = Conversation.for_user(current_user)
                                      .includes(conversation_participants: { user: :user_profile })
                                      .find(params[:id])
+      end
+
+      # Alıcı göndericyi takip etmiyorsa mesaj isteği olarak işaretle
+      def dm_needs_request?(target_user)
+        !target_user.following?(current_user)
       end
 
     end

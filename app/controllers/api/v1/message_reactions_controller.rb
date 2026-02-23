@@ -7,25 +7,40 @@ module Api
       def create
         conversation = @message.conversation
 
-        reaction = @message.message_reactions.find_or_initialize_by(
-          user_id: current_user.id,
-          emoji: params[:emoji]
-        )
-
-        if reaction.new_record?
-          reaction.save!
-
-          # ActionCable broadcast
+        # Aynı emoji zaten varsa — toggle (kaldır)
+        existing_same = @message.message_reactions.find_by(user_id: current_user.id, emoji: params[:emoji])
+        if existing_same
+          existing_same.destroy!
           ConversationChannel.broadcast_to(conversation, {
-            type: 'reaction_added',
+            type: 'reaction_removed',
             message_id: @message.id,
-            reaction: { emoji: reaction.emoji, user_id: current_user.id, username: current_user.username }
+            reaction: { emoji: params[:emoji], user_id: current_user.id, username: current_user.username }
           })
-
-          render json: { reaction: { emoji: reaction.emoji, user_id: current_user.id } }, status: :created
-        else
-          render json: { message: 'Reaction already exists' }, status: :ok
+          render json: { message: 'Reaction removed' }
+          return
         end
+
+        # Farklı emoji varsa — öncekini sil, yenisini ekle (mesaj başına tek emoji)
+        previous = @message.message_reactions.find_by(user_id: current_user.id)
+        if previous
+          old_emoji = previous.emoji
+          previous.destroy!
+          ConversationChannel.broadcast_to(conversation, {
+            type: 'reaction_removed',
+            message_id: @message.id,
+            reaction: { emoji: old_emoji, user_id: current_user.id, username: current_user.username }
+          })
+        end
+
+        reaction = @message.message_reactions.create!(user_id: current_user.id, emoji: params[:emoji])
+
+        ConversationChannel.broadcast_to(conversation, {
+          type: 'reaction_added',
+          message_id: @message.id,
+          reaction: { emoji: reaction.emoji, user_id: current_user.id, username: current_user.username }
+        })
+
+        render json: { reaction: { emoji: reaction.emoji, user_id: current_user.id } }, status: :created
       rescue ActiveRecord::RecordNotUnique
         render json: { message: 'Reaction already exists' }, status: :ok
       end
@@ -46,7 +61,7 @@ module Api
         ConversationChannel.broadcast_to(conversation, {
           type: 'reaction_removed',
           message_id: @message.id,
-          reaction: { emoji: params[:emoji], user_id: current_user.id }
+          reaction: { emoji: params[:emoji], user_id: current_user.id, username: current_user.username }
         })
 
         render json: { message: 'Reaction removed' }

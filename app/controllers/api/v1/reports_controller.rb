@@ -30,7 +30,8 @@ module Api
         when 'Post'    then Post.find_by(id: params[:reportable_id])
         when 'Comment' then Comment.find_by(id: params[:reportable_id])
         when 'User'    then User.find_by(id: params[:reportable_id])
-        when 'Repost'  then Repost.find_by(id: params[:reportable_id])
+        when 'Repost'       then Repost.find_by(id: params[:reportable_id])
+        when 'Conversation' then Conversation.find_by(id: params[:reportable_id])
         end
       end
     end

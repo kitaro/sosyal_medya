@@ -8,7 +8,7 @@ module Api
           base = Report.all
           base = base.where(status: params[:status]) if params[:status].present? && Report::STATUSES.include?(params[:status])
           base = base.where(reason: params[:reason]) if params[:reason].present? && Report::REASONS.include?(params[:reason])
-          base = base.where(reportable_type: params[:type]) if params[:type].present? && %w[Post Comment User Repost].include?(params[:type])
+          base = base.where(reportable_type: params[:type]) if params[:type].present? && %w[Post Comment User Repost Conversation].include?(params[:type])
 
           grouped = base.group(:reportable_type, :reportable_id)
                         .select(
@@ -135,7 +135,7 @@ module Api
         private
 
         def validate_reportable_type!
-          unless %w[Post Comment User Repost].include?(params[:reportable_type])
+          unless %w[Post Comment User Repost Conversation].include?(params[:reportable_type])
             render json: { error: 'Invalid reportable type' }, status: :bad_request
           end
         end
@@ -145,7 +145,8 @@ module Api
           when 'Post'    then Post.find_by(id: id)
           when 'Comment' then Comment.find_by(id: id)
           when 'User'    then User.find_by(id: id)
-          when 'Repost'  then Repost.find_by(id: id)
+          when 'Repost'       then Repost.find_by(id: id)
+          when 'Conversation' then Conversation.find_by(id: id)
           end
         end
 
@@ -159,7 +160,8 @@ module Api
                       when 'Post'    then Post.includes(:user).where(id: ids).index_by(&:id)
                       when 'Comment' then Comment.includes(:user).where(id: ids).index_by(&:id)
                       when 'User'    then User.where(id: ids).index_by(&:id)
-                      when 'Repost'  then Repost.includes(:user, :original_post).where(id: ids).index_by(&:id)
+                      when 'Repost'       then Repost.includes(:user, :original_post).where(id: ids).index_by(&:id)
+                      when 'Conversation' then Conversation.includes(:created_by, conversation_participants: :user).where(id: ids).index_by(&:id)
                       else {}
                       end
 
@@ -236,6 +238,13 @@ module Api
               user_id: reportable.user.id,
               post_id: reportable.original_post_id
             }
+          when 'Conversation'
+            {
+              group_name: reportable.group_name,
+              participant_count: reportable.conversation_participants.select { |cp| cp.left_at.nil? }.size,
+              created_by: reportable.created_by.username,
+              user_id: reportable.created_by_id
+            }
           end
         end
 
@@ -244,6 +253,7 @@ module Api
 
           case reportable
           when User then reportable
+          when Conversation then reportable.created_by
           else reportable.respond_to?(:user) ? reportable.user : nil
           end
         end

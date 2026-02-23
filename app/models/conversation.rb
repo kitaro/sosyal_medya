@@ -5,12 +5,28 @@ class Conversation < ApplicationRecord
 
   has_many :conversation_participants, dependent: :destroy
   has_many :participants, through: :conversation_participants, source: :user
+  has_many :active_participants, -> { where(conversation_participants: { left_at: nil }) },
+           through: :conversation_participants, source: :user
   has_many :messages, dependent: :destroy
 
   # Kullanıcının aktif konuşmaları
   scope :for_user, ->(user) {
     joins(:conversation_participants)
       .where(conversation_participants: { user_id: user.id, left_at: nil })
+  }
+
+  # Kabul edilmiş konuşmalar (inbox)
+  scope :inbox_for_user, ->(user) {
+    joins(:conversation_participants)
+      .where(conversation_participants: { user_id: user.id, left_at: nil })
+      .where.not(conversation_participants: { accepted_at: nil })
+  }
+
+  # Bekleyen mesaj istekleri
+  scope :requests_for_user, ->(user) {
+    joins(:conversation_participants)
+      .where(conversation_participants: { user_id: user.id, left_at: nil, accepted_at: nil })
+      .where(is_group: false)
   }
 
   scope :ordered, -> { order(Arel.sql('COALESCE(conversations.last_message_at, conversations.created_at) DESC')) }

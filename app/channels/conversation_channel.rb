@@ -5,10 +5,16 @@ class ConversationChannel < ApplicationCable::Channel
 
     if participant
       @conversation = conversation
+      @typing_enabled = current_user.preference&.show_typing_indicator || false
       stream_for conversation
+      logger.info "[ConversationChannel] Subscribed: user_id=#{current_user.id}, conversation_id=#{conversation.id}"
     else
+      logger.warn "[ConversationChannel] Rejected: user_id=#{current_user.id}, conversation_id=#{conversation.id} — not a participant"
       reject
     end
+  rescue ActiveRecord::RecordNotFound => e
+    logger.warn "[ConversationChannel] Rejected: conversation not found — #{e.message}"
+    reject
   end
 
   def unsubscribed
@@ -17,10 +23,10 @@ class ConversationChannel < ApplicationCable::Channel
   end
 
   # Typing indicator — only broadcast if user has typing indicator enabled
-  # @conversation subscribed'da cache'lendi (her tuş vuruşunda 2 sorgu tasarrufu)
+  # @conversation ve @typing_enabled subscribed'da cache'lendi
   def typing(data)
     return unless @conversation
-    return unless current_user.preference&.show_typing_indicator
+    return unless @typing_enabled
 
     ConversationChannel.broadcast_to(@conversation, {
       type: 'typing',

@@ -151,19 +151,24 @@ Rails.application.routes.draw do
       get 'feed/discover', to: 'feed#discover'
 
       # Conversations / DM
-      resources :conversations, only: [:index, :create, :show, :destroy] do
+      resources :conversations, only: [:index, :create, :show, :update, :destroy] do
         collection do
           get :unread_count
+          get :request_count
         end
         member do
           post :read
           post :mute
+          post :accept
+          post :reject
+          post :add_members
+          post :remove_member
           get :new_messages
         end
         resources :messages, only: [:create], controller: 'conversation_messages'
       end
 
-      resources :messages, only: [] do
+      resources :messages, only: [:destroy], controller: 'conversation_messages' do
         resources :reactions, only: [:create], controller: 'message_reactions'
         delete 'reactions', to: 'message_reactions#destroy'
       end
@@ -224,11 +229,11 @@ Rails.application.routes.draw do
         # Reports (grouped by reportable)
         get 'reports', to: 'reports#index'
         get 'reports/:reportable_type/:reportable_id', to: 'reports#show', as: :report_detail,
-            constraints: { reportable_type: /Post|Comment|User|Repost/ }
+            constraints: { reportable_type: /Post|Comment|User|Repost|Conversation/ }
         post 'reports/:reportable_type/:reportable_id/resolve', to: 'reports#resolve',
-             constraints: { reportable_type: /Post|Comment|User|Repost/ }
+             constraints: { reportable_type: /Post|Comment|User|Repost|Conversation/ }
         post 'reports/:reportable_type/:reportable_id/dismiss', to: 'reports#dismiss',
-             constraints: { reportable_type: /Post|Comment|User|Repost/ }
+             constraints: { reportable_type: /Post|Comment|User|Repost|Conversation/ }
 
         get 'dashboard', to: 'dashboard#index'
         get 'stats', to: 'dashboard#stats'

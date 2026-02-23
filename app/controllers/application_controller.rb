@@ -81,6 +81,17 @@ class ApplicationController < ActionController::API
     render json: { error: "You are not authorized to perform this action" }, status: :forbidden
   end
 
+  # Gönderen hesap DM gönderebilecek durumda mı?
+  # E-posta doğrulanmamış veya 3 günden yeni hesaplar DM atamaz.
+  DM_ACCOUNT_AGE_DAYS = 3
+
+  def can_send_dm?(user = current_user)
+    return false unless user.email_verified?
+    return false if user.created_at > DM_ACCOUNT_AGE_DAYS.days.ago
+
+    true
+  end
+
   # sender, target_user'a DM atabilir mi?
   def can_dm?(target_user, sender = current_user)
     return false if sender&.any_block_between?(target_user)

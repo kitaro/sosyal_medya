@@ -14,6 +14,18 @@ class Message < ApplicationRecord
 
   after_create :touch_conversation
 
+  def soft_delete!
+    transaction do
+      update_columns(content: nil, deleted_at: Time.current)
+      message_images.destroy_all
+      message_reactions.destroy_all
+    end
+  end
+
+  def deleted?
+    deleted_at.present?
+  end
+
   private
 
   def sender_must_be_participant
