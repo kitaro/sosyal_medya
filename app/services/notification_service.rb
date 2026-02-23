@@ -16,9 +16,13 @@ class NotificationService
     'account_suspended' => "Your account has been suspended due to repeated violations"
   }.freeze
 
+  ADMIN_TYPES = %w[content_warned account_suspended content_moderated].freeze
+
   def self.notify(recipient:, actor:, notifiable:, type:)
-    return if recipient == actor
-    return if recipient.any_block_between?(actor)
+    unless ADMIN_TYPES.include?(type)
+      return if recipient == actor
+      return if recipient.any_block_between?(actor)
+    end
 
     Notification.create!(
       recipient: recipient,

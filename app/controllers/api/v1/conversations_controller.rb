@@ -283,9 +283,9 @@ module Api
             # Daha önce ayrılmış mı?
             existing = @conversation.conversation_participants.find_by(user_id: target.id)
             if existing
-              existing.update!(left_at: nil)
+              existing.update!(left_at: nil, accepted_at: Time.current)
             else
-              @conversation.conversation_participants.create!(user_id: target.id)
+              @conversation.conversation_participants.create!(user_id: target.id, accepted_at: Time.current)
             end
 
             sys_msg = Message.create!(

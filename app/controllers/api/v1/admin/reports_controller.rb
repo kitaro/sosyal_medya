@@ -86,7 +86,7 @@ module Api
             reportable = find_reportable(params[:reportable_type], params[:reportable_id])
             content_owner = find_content_owner(reportable)
 
-            if content_owner && content_owner != current_user
+            if content_owner
               primary_reason = reports.reorder('').group(:reason).order(Arel.sql('COUNT(*) DESC')).limit(1).pluck(:reason).first || 'other'
 
               UserWarning.create!(
