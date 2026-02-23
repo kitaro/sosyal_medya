@@ -118,6 +118,7 @@ class Post < ApplicationRecord
 
   def pin!
     transaction do
+      self.class.where(user_id: user_id).lock('FOR UPDATE').ids
       self.class.where(user_id: user_id).where.not(pinned_at: nil).update_all(pinned_at: nil)
       update!(pinned_at: Time.current)
     end

@@ -122,9 +122,11 @@ class User < ApplicationRecord
 
   def blocked_user_ids
     Rails.cache.fetch("user:#{id}:blocked_ids", expires_in: 5.minutes) do
-      blocker_ids = blocks_as_blocker.pluck(:blocked_id)
-      blocked_by_ids = blocks_as_blocked.pluck(:blocker_id)
-      (blocker_ids + blocked_by_ids).uniq
+      Block.where("blocker_id = :id OR blocked_id = :id", id: id)
+           .pluck(:blocker_id, :blocked_id)
+           .flatten
+           .reject { |uid| uid == id }
+           .uniq
     end
   end
 

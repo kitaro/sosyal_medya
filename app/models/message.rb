@@ -6,7 +6,7 @@ class Message < ApplicationRecord
   has_many :message_reactions, dependent: :destroy
 
   validates :content, presence: true, if: -> { message_type == 'text' }
-  validates :content, length: { maximum: 5000 }, allow_nil: true
+  validates :content, length: { maximum: 5000 }, allow_blank: true
   validates :message_type, inclusion: { in: %w[text image system] }
   validate :sender_must_be_participant
 

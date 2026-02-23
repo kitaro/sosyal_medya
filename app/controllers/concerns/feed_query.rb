@@ -16,7 +16,7 @@ module FeedQuery
 
   def build_feed_regular_sql(current_user_id:, following_ids:, blocked_user_ids: [])
     blocked_filter = if blocked_user_ids.any?
-      "AND posts.user_id NOT IN (#{blocked_user_ids.map(&:to_i).join(',')})"
+      sanitize_feed_sql("AND posts.user_id NOT IN (?)", blocked_user_ids)
     else
       ""
     end
@@ -37,8 +37,7 @@ module FeedQuery
 
   def build_repost_sql(user_ids:, blocked_user_ids: [])
     blocked_filter = if blocked_user_ids.any?
-      ids = blocked_user_ids.map(&:to_i).join(',')
-      "AND reposts.user_id NOT IN (#{ids}) AND posts.user_id NOT IN (#{ids})"
+      sanitize_feed_sql("AND reposts.user_id NOT IN (?) AND posts.user_id NOT IN (?)", blocked_user_ids, blocked_user_ids)
     else
       ""
     end
