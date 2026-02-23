@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_223043) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_23_235147) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -220,6 +220,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_223043) do
     t.bigint "sender_id", null: false
     t.datetime "updated_at", null: false
     t.index ["conversation_id", "created_at"], name: "idx_messages_conv_created", order: { created_at: :desc }
+    t.index ["conversation_id", "sender_id", "created_at"], name: "idx_messages_conv_sender_created"
     t.index ["conversation_id"], name: "index_messages_on_conversation_id"
     t.index ["deleted_at"], name: "index_messages_on_deleted_at", where: "(deleted_at IS NOT NULL)"
     t.index ["sender_id"], name: "index_messages_on_sender_id"
@@ -323,7 +324,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_223043) do
     t.index ["short_code"], name: "index_posts_on_short_code", unique: true
     t.index ["user_id", "pinned_at"], name: "index_posts_on_user_pinned", where: "(pinned_at IS NOT NULL)"
     t.index ["user_id", "visibility", "created_at"], name: "idx_posts_user_vis_created", order: { created_at: :desc }
+    t.index ["user_id", "visibility", "created_at"], name: "idx_posts_user_vis_created_active", order: { created_at: :desc }, where: "(deleted_at IS NULL)"
     t.index ["user_id"], name: "index_posts_on_user_id"
+    t.index ["visibility", "created_at"], name: "idx_posts_visibility_created_active", order: { created_at: :desc }, where: "(deleted_at IS NULL)"
     t.index ["visibility", "created_at"], name: "index_posts_on_visibility_and_created_at", order: { created_at: :desc }
     t.index ["visibility"], name: "index_posts_on_visibility"
   end
