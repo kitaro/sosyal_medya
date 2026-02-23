@@ -1,7 +1,7 @@
 module Api
   module V1
     class ConversationsController < ApplicationController
-      before_action :set_conversation, only: [:show, :destroy, :read, :new_messages]
+      before_action :set_conversation, only: [:show, :destroy, :read, :new_messages, :mute]
 
       # GET /api/v1/conversations
       def index
@@ -199,6 +199,14 @@ module Api
         end
 
         render json: { unread_count: total }
+      end
+
+      # POST /api/v1/conversations/:id/mute
+      def mute
+        participant = @conversation.conversation_participants.find_by!(user_id: current_user.id)
+        participant.update!(muted: !participant.muted)
+
+        render json: { muted: participant.muted }
       end
 
       private

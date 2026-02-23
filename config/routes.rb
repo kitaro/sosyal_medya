@@ -152,6 +152,7 @@ Rails.application.routes.draw do
         end
         member do
           post :read
+          post :mute
           get :new_messages
         end
         resources :messages, only: [:create], controller: 'conversation_messages'

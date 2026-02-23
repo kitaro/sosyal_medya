@@ -48,17 +48,19 @@ module Api
           message: serialized
         })
 
-        # Diğer katılımcılara bildirim
+        # Diğer katılımcılara bildirim (muted olanları atla)
         @conversation.conversation_participants.active.where.not(user_id: current_user.id).each do |cp|
+          # DM unread count cache invalidate (muted olsa da sayacı güncelle)
+          Rails.cache.delete("user:#{cp.user_id}:unread_dm_count")
+
+          next if cp.muted
+
           # Kullanıcı kanalına okunmamış sayı güncelle
           UserNotificationChannel.broadcast_to(cp.user, {
             type: 'new_dm',
             conversation_id: @conversation.id,
             message: serialize_message_compact(message)
           })
-
-          # DM unread count cache invalidate
-          Rails.cache.delete("user:#{cp.user_id}:unread_dm_count")
         end
 
         render json: { message: serialized }, status: :created
