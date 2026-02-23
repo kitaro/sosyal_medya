@@ -34,3 +34,6 @@
 # Ignore VS Code workspace file.
 *.code-workspace
 
+# Ignore SimpleCov coverage reports.
+/coverage/
+
