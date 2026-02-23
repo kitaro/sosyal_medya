@@ -8,6 +8,23 @@ class ContentModerationService
   # Google Vision SafeSearch eşikleri — LIKELY ve VERY_LIKELY flaglenir
   VISION_FLAGGED_LEVELS = %w[LIKELY VERY_LIKELY].freeze
 
+  # OpenAI Moderation API — kendi skor eşiklerimiz
+  # OpenAI'ın varsayılan eşikleri çok düşük olabiliyor ve politik/günlük metinlerde
+  # false positive üretiyor. Kendi eşiklerimizle kontrol ediyoruz.
+  OPENAI_SCORE_THRESHOLDS = {
+    'sexual'                 => 0.70,
+    'sexual/minors'          => 0.50,
+    'hate'                   => 0.75,
+    'hate/threatening'       => 0.60,
+    'harassment'             => 0.75,
+    'harassment/threatening'  => 0.60,
+    'self-harm'              => 0.70,
+    'self-harm/intent'       => 0.60,
+    'self-harm/instructions' => 0.60,
+    'violence'               => 0.75,
+    'violence/graphic'       => 0.70,
+  }.freeze
+
   def initialize(post)
     @post = post
   end
@@ -51,7 +68,7 @@ class ContentModerationService
 
     word_lists.each do |category, words|
       words.each do |word|
-        if normalized.include?(word)
+        if word_boundary_match?(normalized, word)
           return Result.new(
             flagged: true,
             source: 'local_filter',
@@ -63,6 +80,14 @@ class ContentModerationService
     end
 
     SAFE_RESULT
+  end
+
+  # Unicode-aware kelime sınırı kontrolü
+  # .include? yerine kullanılır — "kazananı" içinde "ananı" gibi false positive'leri önler
+  # \p{L} tüm Unicode harfleri kapsar (ı, ş, ğ, ü, ö, ç dahil)
+  def word_boundary_match?(text, word)
+    pattern = /(?<!\p{L})#{Regexp.escape(word)}(?!\p{L})/
+    text.match?(pattern)
   end
 
   def normalize_text(text)
@@ -96,15 +121,23 @@ class ContentModerationService
     result = response.dig('results', 0)
     return SAFE_RESULT unless result
 
-    if result['flagged']
-      # En yüksek skorlu kategoriyi bul
-      categories = result['categories'] || {}
-      scores = result['category_scores'] || {}
+    scores = result['category_scores'] || {}
 
-      flagged_categories = categories.select { |_, v| v == true }.keys
-      top_category = flagged_categories.max_by { |c| scores[c].to_f } || 'unknown'
+    # Önemli skorları logla (> 0.1 olanlar)
+    notable = scores.select { |_, v| v.to_f > 0.1 }
+    if notable.any?
+      post_id = @post&.id || 'N/A'
+      Rails.logger.info "[Moderation] Post ##{post_id} OpenAI flagged=#{result['flagged']} scores: #{notable.map { |k, v| "#{k}=#{v.round(3)}" }.join(', ')}"
+    end
 
-      # OpenAI kategori adını bizim sistemimize çevir
+    # Kendi eşik değerlerimize göre kontrol et — OpenAI'ın flagged değerine körü körüne güvenmiyoruz
+    exceeded = scores.select do |category, score|
+      threshold = OPENAI_SCORE_THRESHOLDS[category] || 0.70
+      score.to_f >= threshold
+    end
+
+    if exceeded.any?
+      top_category = exceeded.max_by { |_, score| score.to_f }.first
       reason = map_openai_category(top_category)
 
       Result.new(
@@ -112,8 +145,8 @@ class ContentModerationService
         source: 'openai',
         reason: reason,
         details: {
-          openai_categories: flagged_categories,
-          openai_scores: scores.slice(*flagged_categories),
+          openai_categories: exceeded.keys,
+          openai_scores: exceeded.transform_values { |v| v.to_f.round(4) },
           top_category: top_category
         }
       )
