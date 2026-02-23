@@ -6,14 +6,14 @@
 
 ## 1. Proje Özeti
 
-Tam fonksiyonel bir sosyal medya platformu. Kullanıcı yönetimi, içerik paylaşımı, gerçek zamanlı mesajlaşma, bildirim sistemi, arama/keşif ve yönetim paneli dahil olmak üzere modern bir sosyal ağ platformunun tüm temel bileşenlerini içerir.
+Tam fonksiyonel bir sosyal medya platformu. Kullanıcı yönetimi, içerik paylaşımı, gerçek zamanlı mesajlaşma, bildirim sistemi, arama/keşif, içerik moderasyonu ve yönetim paneli dahil olmak üzere modern bir sosyal ağ platformunun tüm temel bileşenlerini içerir.
 
 **Teknoloji Kararları:**
 
 | Katman | Teknoloji | Neden |
 |--------|-----------|-------|
 | Backend | Ruby on Rails 8.1 (API-only) | Hızlı geliştirme, convention over configuration, ActiveRecord ORM |
-| Veritabanı | PostgreSQL | JSONB desteği (çoklu dil), gelişmiş indeksleme, DISTINCT ON |
+| Veritabanı | PostgreSQL | JSONB desteği (çoklu dil), gelişmiş indeksleme, trigram GIN, DISTINCT ON |
 | Gerçek zamanlı | ActionCable (WebSocket) | Rails native, Solid Cable ile DB-backed (prod) |
 | Arka plan işleri | Solid Queue | Redis gerektirmez, DB-backed, Rails 8 standart |
 | Dosya depolama | Active Storage | Rails native, S3/GCS/Azure uyumlu |
@@ -21,7 +21,7 @@ Tam fonksiyonel bir sosyal medya platformu. Kullanıcı yönetimi, içerik payla
 | Derleme | Vite 6 | HMR, hızlı derleme, ESM native |
 | Stil | Tailwind CSS 4 | Utility-first, koyu tema, responsive |
 | Durum yönetimi | React Context API | Lightweight, Redux gerektirmez |
-| i18n | i18next + react-i18next | Dinamik dil değişimi, 389 çeviri anahtarı |
+| i18n | i18next + react-i18next | Dinamik dil değişimi, 465+ çeviri anahtarı |
 
 ---
 
@@ -37,7 +37,7 @@ app/
 │   ├── conversation_channel.rb
 │   └── user_notification_channel.rb
 ├── controllers/
-│   └── api/v1/        # 15 controller
+│   └── api/v1/        # 26 controller
 │       ├── sessions_controller.rb
 │       ├── users_controller.rb
 │       ├── posts_controller.rb
@@ -55,15 +55,25 @@ app/
 │       ├── message_reactions_controller.rb
 │       ├── preferences_controller.rb
 │       ├── uploads_controller.rb
-│       └── admin/     # 3 admin controller
-├── models/            # 23 model
+│       ├── reports_controller.rb
+│       ├── blocks_controller.rb
+│       ├── hashtags_controller.rb
+│       └── admin/     # 7 admin controller
+│           ├── base_controller.rb
+│           ├── dashboard_controller.rb
+│           ├── users_controller.rb
+│           ├── posts_controller.rb
+│           ├── categories_controller.rb
+│           ├── reports_controller.rb
+│           └── action_logs_controller.rb
+├── models/            # 33 model
 ├── policies/          # 6 Pundit policy
 ├── serializers/       # 6 serializer modülü
 ├── services/          # Service nesneleri
 └── jobs/              # Arka plan işleri
 ```
 
-### 2.2 Endpoint Envanteri (60+)
+### 2.2 Endpoint Envanteri (83+)
 
 #### Kimlik Doğrulama ve Hesap (10 endpoint)
 | Metot | Yol | İşlev |
@@ -95,7 +105,7 @@ app/
 | Metot | Yol | İşlev |
 |-------|-----|-------|
 | GET | /posts | Ana feed / keşfet |
-| POST | /posts | Post oluştur (4 görsel, kategori, görünürlük) |
+| POST | /posts | Post oluştur (4 görsel, kategori, görünürlük, #hashtag) |
 | GET | /posts/:id | Post detayı |
 | PATCH | /posts/:id | Post düzenle (düzenlendi etiketi) |
 | DELETE | /posts/:id | Soft delete (repost sahiplerine bildirim) |
@@ -124,36 +134,53 @@ app/
 | POST | /follow_requests/:id/accept | İsteği kabul et |
 | POST | /follow_requests/:id/reject | İsteği reddet |
 
-#### Mesajlaşma (9 endpoint)
+#### Mesajlaşma (18 endpoint)
 | Metot | Yol | İşlev |
 |-------|-----|-------|
-| GET | /conversations | Konuşma listesi (son mesaj + okunmamış) |
+| GET | /conversations | Konuşma listesi (inbox/requests filtresi, son mesaj + okunmamış) |
 | POST | /conversations | Yeni konuşma (1-1 idempotent, grup her zaman yeni) |
 | GET | /conversations/:id | Konuşma detayı + mesajlar (paginated) |
+| PATCH | /conversations/:id | Grup adı güncelle |
 | DELETE | /conversations/:id | Gruptan ayrıl / 1-1 sil |
 | POST | /conversations/:id/read | Okundu işaretle (opsiyonel broadcast) |
 | GET | /conversations/:id/new_messages | Hafif polling (since parametresi) |
-| GET | /conversations/unread_count | Toplam okunmamış sayısı |
-| POST | /conversations/:id/messages | Mesaj gönder (metin/görsel, DM izin kontrolü) |
-| POST/DELETE | /messages/:id/reactions | Emoji reaksiyon ekle/kaldır |
+| GET | /conversations/unread_count | Toplam okunmamış sayısı (sadece accepted) |
+| GET | /conversations/request_count | Bekleyen mesaj isteği sayısı |
+| POST | /conversations/:id/accept | Mesaj isteğini kabul et |
+| POST | /conversations/:id/reject | Mesaj isteğini reddet (soft-delete) |
+| POST | /conversations/:id/mute | Konuşmayı sessize al/aç |
+| POST | /conversations/:id/add_members | Gruba üye ekle (admin yetkisi) |
+| POST | /conversations/:id/remove_member | Gruptan üye çıkar (admin yetkisi) |
+| POST | /conversations/:id/messages | Mesaj gönder (metin/görsel, DM izin + hesap kısıtlama kontrolü) |
+| DELETE | /messages/:id | Mesaj sil (soft delete, herkes için kaldır) |
+| POST | /messages/:id/reactions | Emoji reaksiyon ekle |
+| DELETE | /messages/:id/reactions | Emoji reaksiyon kaldır |
 
-#### Keşif ve Arama (7 endpoint)
+#### Raporlama (1 endpoint)
+| Metot | Yol | İşlev |
+|-------|-----|-------|
+| POST | /reports | İçerik/kullanıcı raporu (Post, Comment, User, Repost, Conversation) |
+
+#### Keşif ve Arama (10 endpoint)
 | Metot | Yol | İşlev |
 |-------|-----|-------|
 | GET | /search | Birleşik arama (kullanıcı + post + kategori) |
 | GET | /search/users | Detaylı kullanıcı araması (sıralama: ilgili/takipçi) |
 | GET | /search/posts | Detaylı post araması (tarih/kategori filtre) |
 | GET | /search/categories | Kategori araması (sistem/kullanıcı filtre) |
+| GET | /search/hashtags | Hashtag araması |
+| GET | /hashtags/:name | Hashtag detayı + postları (paginated) |
 | GET | /trending/posts | Trend postlar (7 gün, engagement score) |
 | GET | /trending/users | Popüler kullanıcılar |
 | GET | /trending/categories | Trend kategoriler |
+| GET | /trending/hashtags | Trend hashtag'ler |
 
 #### Ayarlar ve Bildirimler (6 endpoint)
 | Metot | Yol | İşlev |
 |-------|-----|-------|
 | GET | /preferences | Kullanıcı tercihleri |
 | PATCH | /preferences | Tercih güncelle (DM değişikliğinde background job) |
-| GET | /notifications | Bildirim listesi (10 tür) |
+| GET | /notifications | Bildirim listesi (13 tür) |
 | POST | /notifications/:id/read | Bildirimi okundu işaretle |
 | POST | /notifications/read_all | Tümünü okundu işaretle |
 | GET | /notifications/unread_count | Okunmamış sayısı |
@@ -192,7 +219,7 @@ app/
 **username_histories**: Kullanıcı adı değişiklik geçmişi
 - `old_username`, `new_username`, `reserved_until` (90 gün)
 
-#### İçerik Alanı (7 tablo)
+#### İçerik Alanı (9 tablo)
 
 **posts**: Ana içerik
 - `content` (max 5000 karakter), `short_code` (8 karakter unique)
@@ -203,25 +230,72 @@ app/
 **post_media**: Genel medya (video, ses vb. için hazır)
 **post_categories**: Çoklu kategori ilişkisi
 **post_events**: Analitik event'ler (view, read, impression, scroll_past)
+**post_hashtags**: Post-hashtag ilişkileri
 **comments**: Yorumlar
 **categories**: Sistem + kullanıcı kategorileri (JSONB çoklu dil: `name_translations`, `description_translations`)
+**hashtags**: Hashtag'ler (`name`, `posts_count` counter cache)
 
-#### Etkileşim Alanı (4 tablo)
+#### Etkileşim Alanı (5 tablo)
 
 **likes**: Beğeniler (unique: user + post)
 **reposts**: Repost/alıntılar (unique: user + original_post)
 **bookmarks**: Yer imleri (koleksiyon + not desteği)
 **followships**: Takip ilişkileri (status: pending/accepted)
+**blocks**: Kullanıcı engelleme (çift yönlü kontrol)
 
 #### Mesajlaşma Alanı (5 tablo)
 
-**conversations**: Konuşma thread'leri (`is_group`, `group_name`, `last_message_at`)
-**conversation_participants**: Katılım kaydı (`last_read_at`, `left_at`, `muted`)
-**messages**: Mesajlar (`message_type`: text/image/system)
+**conversations**: Konuşma thread'leri (`is_group`, `group_name`, `created_by_id`, `last_message_at`)
+**conversation_participants**: Katılım kaydı
+- `last_read_at`: Son okuma zamanı
+- `left_at`: Gruptan ayrılma (soft delete)
+- `accepted_at`: Mesaj isteği kabul zamanı (NULL = bekleyen istek)
+- `muted`: Sessize alma
+**messages**: Mesajlar (`message_type`: text/image/system, `deleted_at` soft delete)
 **message_images**: Mesaj görselleri (max 4/mesaj)
 **message_reactions**: Emoji reaksiyonlar (unique: message + user + emoji)
 
-### 2.4 Gerçek Zamanlı Mimari (ActionCable)
+#### Moderasyon Alanı (4 tablo)
+
+**reports**: İçerik raporları (reporter, reportable polymorphic, reason, status)
+**user_warnings**: Kullanıcı uyarıları (kademeli yaptırım sistemi)
+**content_moderations**: Otomatik içerik moderasyon kayıtları
+**admin_action_logs**: Yönetici eylem denetim kaydı
+
+### 2.4 Mesaj İstekleri (Message Requests)
+
+Instagram benzeri mesaj isteği sistemi. Takip etmediğin birinden gelen ilk mesaj "Mesaj İstekleri" klasörüne düşer.
+
+```
+Kullanıcı A (takipçi değil)          Sunucu                    Kullanıcı B
+    │                                    │                           │
+    ├─ POST /conversations ─────────────▶│                           │
+    │  { user_ids: [B.id] }              │ dm_needs_request?(B) → ✓  │
+    │                                    │ B.accepted_at = NULL      │
+    │                                    │ A.accepted_at = now       │
+    │                                    │                           │
+    ├─ POST /messages ──────────────────▶│ message.save!             │
+    │  { content: 'Merhaba' }            │                           │
+    │                                    ├─ WS: new_dm_request ────▶│ requestCount++
+    │                                    │                           │
+    │                                    │ [B opens request]         │
+    │                                    │◀── POST /accept ─────────┤
+    │                                    │ B.accepted_at = now       │
+    │                                    │ → Konuşma inbox'a geçer   │
+    │                                    │                           │
+    │                                    │ [veya B rejects]          │
+    │                                    │◀── POST /reject ─────────┤
+    │                                    │ B.left_at = now           │
+    │                                    │ → A bilmez, B görmez      │
+```
+
+**Tasarım kararı:** `accepted_at` timestamp (NULL = pending, non-NULL = accepted). Reddetme mevcut `left_at` pattern'ini kullanır. Gruplar her zaman `accepted_at = Time.current` ile oluşturulur.
+
+**Scope'lar:**
+- `inbox_for_user`: `where.not(accepted_at: nil)` — kabul edilen konuşmalar
+- `requests_for_user`: `where(accepted_at: nil, is_group: false)` — bekleyen istekler
+
+### 2.5 Gerçek Zamanlı Mimari (ActionCable)
 
 ```
 Kullanıcı A                    Sunucu                    Kullanıcı B
@@ -239,7 +313,7 @@ Kullanıcı A                    Sunucu                    Kullanıcı B
     ├─ { content: 'Merhaba' } ──▶│ message.save!             │
     │                             │ touch last_message_at     │
     │                             ├─ ConversationChannel ────▶│ { type: 'new_message' }
-    │                             ├─ UserNotificationChannel ▶│ { type: 'new_dm' }
+    │                             ├─ UserNotificationChannel ▶│ { type: 'new_dm' / 'new_dm_request' }
     │                             │                           │
     │                             │  [Polling Fallback]       │
     │                             │◀── GET /new_messages?since=│
@@ -247,15 +321,30 @@ Kullanıcı A                    Sunucu                    Kullanıcı B
 ```
 
 **Kanallar:**
-- `ConversationChannel`: Mesaj, typing, read, reaction event'leri
-- `UserNotificationChannel`: new_dm, dm_permission_changed event'leri
+- `ConversationChannel`: Mesaj, typing, read, reaction, message_deleted event'leri
+- `UserNotificationChannel`: new_dm, new_dm_request, dm_permission_changed event'leri
 
-**Yedek mekanizma:** WebSocket bağlantısı kurulamazsa 5 saniyelik hafif polling devreye girer. `new_messages?since=<timestamp>` endpoint'i sadece yeni mesajları döndürür (tam sayfa yüklemez).
+**Event Tipleri:**
+| Event | Kanal | Açıklama |
+|-------|-------|----------|
+| new_message | ConversationChannel | Yeni mesaj (metin/görsel/sistem) |
+| typing | ConversationChannel | Yazma göstergesi (tercih kontrollü) |
+| read | ConversationChannel | Okundu bilgisi (tercih kontrollü) |
+| reaction | ConversationChannel | Emoji reaksiyon ekleme/kaldırma |
+| message_deleted | ConversationChannel | Mesaj silindi |
+| new_dm | UserNotificationChannel | Kabul edilmiş konuşmada yeni mesaj |
+| new_dm_request | UserNotificationChannel | Bekleyen istek konuşmasında yeni mesaj |
+| dm_permission_changed | UserNotificationChannel | DM izin ayarı değişti |
 
-### 2.5 Güvenlik Mimarisi
+**Yedek mekanizma:** WebSocket bağlantısı kurulamazsa 5 saniyelik hafif polling devreye girer. `new_messages?since=<timestamp>` endpoint'i sadece yeni mesajları döndürür.
+
+### 2.6 Güvenlik Mimarisi
 
 ```
 HTTP İsteği
+    │
+    ▼
+[Rack::Attack] → IP bazlı rate limiting
     │
     ▼
 [CORS Middleware] → Sadece izin verilen origin'ler
@@ -279,15 +368,47 @@ HTTP İsteği
 [Parametrize Sorgular] → SQL injection koruması
 ```
 
+**Rate Limiting (Rack::Attack):**
+| Kural | Limit | Kapsam |
+|-------|-------|--------|
+| Genel API | Ayarlanabilir | IP bazlı |
+| Mesaj gönderme | 30/dakika | IP bazlı |
+| Mesaj gönderme | 10/dakika | Kullanıcı + konuşma bazlı (atomic increment) |
+| Emoji reaksiyon | 30/dakika | Kullanıcı bazlı |
+
+**Hesap Kısıtlamaları:**
+- Email doğrulanmamış hesaplar DM atamaz
+- 3 günden yeni hesaplar DM atamaz (`can_send_dm?` helper)
+- Engellenen kullanıcılar arası DM engeli (`can_dm?` helper)
+- DM izin tercihi: everyone / following / nobody
+
 **Ek güvenlik katmanları:**
 - Token hash'leme (bcrypt ile saklanır, plain text DB'de tutulmaz)
 - Coğrafi konum takibi (farklı ülkeden token kullanımı → şüpheli uyarı)
-- Rate limiting (email gönderim: 5 dk cooldown, şifre sıfırlama: 24 saat)
+- Email gönderim cooldown (5 dk), şifre sıfırlama cooldown (24 saat)
 - Kullanıcı numaralandırma koruması (geçersiz email'de aynı yanıt)
 - Kullanıcı adı rezervasyonu (değişiklik sonrası 90 gün)
 - Active Storage URL doğrulaması (harici URL engelleme)
+- Upload doğrulaması (dosya boyutu, MIME tipi, content-type kontrolü)
+- SQL injection koruması (parametrize sorgular, `sanitize_sql_like`)
 
-### 2.6 Performans Optimizasyonları
+### 2.7 İçerik Moderasyonu
+
+**Kademeli Yaptırım Sistemi:**
+| Uyarı Sayısı (30 gün) | Yaptırım |
+|------------------------|----------|
+| 3+ uyarı | 7 gün hesap askıya alma |
+| 6+ uyarı | 30 gün hesap askıya alma |
+| 9+ uyarı | Kalıcı hesap askıya alma |
+
+**Rapor Nedenleri:** spam, sexual, hate_speech, harassment, violence, misinformation, other
+
+**Admin Bildirim Sistemi:**
+- `ADMIN_TYPES` (content_warned, account_suspended, content_moderated) blok/self kontrolünden muaf
+- Admin uyarısı verdiğinde kullanıcıya otomatik bildirim
+- Otomatik askıya almada ek bildirim
+
+### 2.8 Performans Optimizasyonları
 
 | Sorun | Çözüm |
 |-------|-------|
@@ -300,13 +421,16 @@ HTTP İsteği
 | Polling ağırlığı | `new_messages?since=<ts>` → Sadece yeni mesajlar, tam sayfa değil |
 | Feed sorgusu | Raw SQL + UNION (posts + reposts birleştirme) |
 | Keşfet çeşitliliği | Post interleaver + soft randomization |
-| Race condition | `rescue ActiveRecord::RecordNotUnique` (reaksiyon duplicate) |
+| Race condition (reaksiyon) | `rescue ActiveRecord::RecordNotUnique` (duplicate koruma) |
+| Race condition (rate limit) | Atomic `Rails.cache.increment` (okuma-yazma yarışı yok) |
+| Admin arama | Trigram GIN indeksleri (ILIKE optimizasyonu) |
+| Okunmamış sayı | Cache invalidation pattern (`invalidate_unread_notifications_cache!`) |
 
 ---
 
 ## 3. Frontend Mimarisi
 
-### 3.1 Sayfa Yapısı (12 Sayfa)
+### 3.1 Sayfa Yapısı (17 Dosya, 10 Dizin)
 
 | Sayfa | Yol | Özellikler |
 |-------|-----|------------|
@@ -317,10 +441,11 @@ HTTP İsteği
 | Profil | `/:username` | 9 sekmeli profil (postlar, repostlar, kategoriler, takipçiler...) |
 | Arama | `/search` | 4 sekmeli arama (tümü, kullanıcı, post, kategori) |
 | Kategori | `/category/:slug` | Kategori postları |
+| Hashtag | `/hashtag/:name` | Hashtag postları |
 | Ayarlar | `/settings` | Dil, tema, gizlilik, bildirim, mesajlaşma ayarları |
-| Mesajlar | `/messages` | Konuşma listesi |
-| Konuşma | `/messages/:conversationId` | Mesaj thread'i, görsel, reaksiyon |
-| Bildirimler | `/notifications` | 10 türde bildirim |
+| Mesajlar | `/messages` | Konuşma listesi (inbox/istekler tab barı) |
+| Konuşma | `/messages/:conversationId` | Mesaj thread'i, görsel, reaksiyon, istek barı |
+| Bildirimler | `/notifications` | 13 türde bildirim |
 | Giriş/Kayıt | `/login`, `/register` | Doğrulama akışı |
 
 ### 3.2 Context Mimarisi
@@ -330,7 +455,7 @@ HTTP İsteği
   <AuthProvider>         ← Oturum durumu, login/logout
     <ThemeProvider>       ← Koyu/açık tema, sistem tercihi
       <NotificationProvider>  ← Bildirim sayısı, polling
-        <DMProvider>          ← DM sayısı, WebSocket, izin değişiklikleri
+        <DMProvider>          ← DM sayısı, istek sayısı, WebSocket, izin değişiklikleri
           <CreatePostProvider> ← Modal durumu, feed yenileme sinyali
             <Router>
               <App />
@@ -343,7 +468,43 @@ HTTP İsteği
 </ErrorBoundary>
 ```
 
-### 3.3 Öne Çıkan Teknik Kararlar
+**DMContext detayları:**
+- `unreadDMCount` — kabul edilmiş konuşmalardaki okunmamış sayısı
+- `requestCount` — bekleyen mesaj isteği sayısı
+- WebSocket: `new_dm` → unread++, `new_dm_request` → requestCount++
+- Visibility-aware polling (5 dk drift correction, sadece aktif sekmede)
+
+### 3.3 Hook'lar (15 Custom Hook)
+
+| Hook | İşlev |
+|------|-------|
+| `usePagination` | 5 dk TTL cache, sayfa biriktirme, Intersection Observer tetikleme |
+| `useInfiniteScroll` | Intersection Observer ile sonsuz kaydırma |
+| `useConversationData` | Konuşma state, mesaj yükleme, pagination, WebSocket merge |
+| `useConversationRealtime` | WebSocket mesaj/typing/read/reaction/permission event yönetimi |
+| `useMessageComposer` | Mesaj input, görsel upload, gönderim, typing göstergesi |
+| `useGroupActions` | Grup adı güncelleme, üye ekleme/çıkarma, ayrılma, sessize alma |
+| `useFollowBlock` | Takip/engelleme işlemleri, onay dialog'ları |
+| `usePostMenu` | Post context menü aksiyonları (düzenle, sil, sabitle, engelle, rapor) |
+| `usePostComments` | Yorum CRUD, @mention, düzenleme |
+| `useProfileData` | Profil verisi, takip durumu, istatistikler |
+| `useProfileTabs` | Lazy-loaded profil sekmeleri |
+| `useClickOutside` | Element dışı tıklama algılama |
+| `useDebouncedValue` | Debounce pattern |
+| `useFocusTrap` | Modal focus trap + önceki focus geri yükleme |
+| `useModalBehavior` | Escape tuşu, body overflow, focus yönetimi |
+
+### 3.4 Bileşenler (36+ Bileşen, 5 Dizin)
+
+| Dizin | Bileşen Sayısı | Örnekler |
+|-------|----------------|----------|
+| Common | 16 | Avatar, Button, Modal, Spinner, ReportModal, ConfirmDialog |
+| Layout | 6 | Header, Sidebar, BottomNav, RightPanel |
+| Messages | 5 | MessageBubble, MessageRequestBar, GroupInfoModal, EmojiPicker |
+| Post | 7 | PostCard, CreatePostModal, PostMenu, ImageGallery |
+| Profile | 2 | ProfileHeader, ProfileTabs |
+
+### 3.5 Öne Çıkan Teknik Kararlar
 
 **Görsel sıkıştırma (istemci tarafı):**
 - Canvas API ile yeniden boyutlandırma (max 1920px)
@@ -371,7 +532,21 @@ HTTP İsteği
 - Dropdown seçim
 - Render'da clickable link'e dönüştürme
 
-### 3.4 Responsive Tasarım
+**Hashtag sistemi:**
+- `#hashtag` otomatik ayrıştırma ve clickable link oluşturma
+- Trending hashtag'ler
+- Hashtag arama sayfası
+
+**Mesaj listesi performansı:**
+- CSS `content-visibility: auto` ile browser-native render optimizasyonu
+- `containIntrinsicSize: 'auto 60px'` ile layout hesaplaması minimize
+- Sıfır JS overhead, framework bağımsız
+
+**Silent API çağrıları:**
+- `_silent: true` parametresi ile interceptor toast bastırma
+- Bileşen seviyesinde özel hata yönetimi (örn: ReportModal)
+
+### 3.6 Responsive Tasarım
 
 ```
 Mobil (< 768px)          Tablet (768-1024px)        Desktop (> 1024px)
@@ -448,6 +623,14 @@ Frontend: conversation.can_reply = false → Input kapatılır
 }
 ```
 
+### 4.5 Atomic Rate Limiting
+```ruby
+# Race condition'sız rate limiting (tek atomik işlem)
+cache_key = "msg_rate:#{current_user.id}:#{@conversation.id}"
+count = Rails.cache.increment(cache_key, 1, expires_in: 1.minute)
+render json: { error: 'rate_limited' }, status: 429 if count > MAX_MESSAGES_PER_MINUTE
+```
+
 ---
 
 ## 5. Ölçeklendirme Notları
@@ -455,6 +638,7 @@ Frontend: conversation.can_reply = false → Input kapatılır
 ### Mevcut Durum
 - Tek sunucu, PostgreSQL, Solid Queue/Cable
 - Küçük-orta ölçek (1K-10K kullanıcı) için uygun
+- Mesajlaşma modülü subdomain altında bağımsız deploy'a hazır (CORS + cookie domain ayarıyla)
 
 ### Ölçeklendirme Adımları
 1. **10K+ kullanıcı**: Redis adapter'a geçiş (ActionCable + cache)
@@ -474,15 +658,15 @@ Frontend: conversation.can_reply = false → Input kapatılır
 
 | Metrik | Backend | Frontend |
 |--------|---------|----------|
-| Modeller / Bileşenler | 23 model | 24+ bileşen |
-| Controller / Sayfa | 15 controller | 12 sayfa |
-| Endpoint | 60+ | 50+ API çağrısı |
+| Modeller / Bileşenler | 33 model | 36+ bileşen |
+| Controller / Sayfa | 26 controller + 7 admin | 17 sayfa dosyası |
+| Endpoint | 80+ | 70+ API çağrısı |
 | Serializer | 6 modül | — |
 | Policy | 6 Pundit policy | — |
 | Context | — | 5 context |
-| Hook | — | 3 custom hook |
-| Çeviri anahtarı | 5 dil | 389 anahtar/dil |
-| Veritabanı tablosu | 23+ | — |
+| Hook | — | 15 custom hook |
+| Çeviri anahtarı | 5 dil | 465+ anahtar/dil |
+| Veritabanı tablosu | 30+ | — |
 
 ---
 
