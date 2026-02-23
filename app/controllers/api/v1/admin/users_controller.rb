@@ -102,10 +102,30 @@ module Api
           if params[:visibility].present? && %w[public followers private].include?(params[:visibility])
             @posts = @posts.where(visibility: params[:visibility])
           end
+          @posts = @posts.where('content ILIKE ?', "%#{params[:search]}%") if params[:search].present?
+          if params[:category_id].present?
+            cat_id = params[:category_id]
+            @posts = @posts.where(
+              "posts.primary_category_id = ? OR posts.id IN (SELECT post_id FROM post_categories WHERE category_id = ?)",
+              cat_id, cat_id
+            )
+          end
+          if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
+            @posts = @posts.where('posts.created_at >= ?', date.beginning_of_day)
+          end
+          if params[:date_to].present? && (date = safe_parse_date(params[:date_to]))
+            @posts = @posts.where('posts.created_at <= ?', date.end_of_day)
+          end
 
-          @posts = @posts.order(Arel.sql('pinned_at IS NULL, pinned_at DESC, created_at DESC'))
-                       .page(params[:page])
-                       .per(20)
+          @posts = case params[:sort_by]
+                   when 'oldest'         then @posts.order(created_at: :asc)
+                   when 'most_liked'     then @posts.order(likes_count: :desc, created_at: :desc)
+                   when 'most_commented' then @posts.order(comments_count: :desc, created_at: :desc)
+                   when 'most_engagement' then @posts.order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC, created_at DESC'))
+                   else @posts.order(Arel.sql('pinned_at IS NULL, pinned_at DESC, created_at DESC'))
+                   end
+
+          @posts = @posts.page(params[:page]).per(20)
 
           render json: {
             posts: @posts.map { |post|
@@ -121,11 +141,19 @@ module Api
                 is_deleted: post.deleted?,
                 pinned_at: post.pinned_at,
                 created_at: post.created_at,
-                category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.name, system: post.primary_category.system_category? } : nil,
-                additional_categories: post.categories.map { |c| { id: c.id, name: c.name, system: c.system_category? } }
+                category: post.primary_category ? { id: post.primary_category.id, name: post.primary_category.translated_name, system: post.primary_category.system_category? } : nil,
+                additional_categories: post.categories.map { |c| { id: c.id, name: c.translated_name, system: c.system_category? } }
               }
             },
-            meta: pagination_meta(@posts)
+            meta: pagination_meta(@posts),
+            available_categories: begin
+              user_post_ids = @user.posts.with_deleted.select(:id)
+              primary_ids = Post.with_deleted.where(id: user_post_ids).select(:primary_category_id)
+              additional_ids = PostCategory.where(post_id: user_post_ids).select(:category_id)
+              Category.where("id IN (#{primary_ids.to_sql}) OR id IN (#{additional_ids.to_sql})")
+                      .order(:name)
+                      .map { |c| { id: c.id, name: c.translated_name, system: c.user_id.nil? } }
+            end
           }
         end
 
