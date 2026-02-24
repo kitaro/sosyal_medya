@@ -22,7 +22,7 @@ module Api
           target_label = if target.respond_to?(:username)
                            "user #{target.username}"
                          elsif target.respond_to?(:name)
-                           "category #{target.name}"
+                           "#{target.class.name.downcase} #{target.name}"
                          else
                            "#{target.class.name.downcase} #{target.id}"
                          end

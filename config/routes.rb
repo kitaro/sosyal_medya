@@ -224,6 +224,13 @@ Rails.application.routes.draw do
           end
         end
 
+        resources :hashtags, only: [:index, :destroy] do
+          collection do
+            get 'stats'
+            delete 'bulk_delete'
+          end
+        end
+
         resources :action_logs, only: [:index]
 
         # Reports (grouped by reportable)
