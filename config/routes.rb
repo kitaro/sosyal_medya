@@ -231,6 +231,13 @@ Rails.application.routes.draw do
           end
         end
 
+        resources :link_previews, only: [] do
+          collection do
+            get 'stats'
+            get '/', action: :index
+          end
+        end
+
         resources :action_logs, only: [:index]
 
         # Reports (grouped by reportable)
