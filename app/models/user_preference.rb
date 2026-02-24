@@ -1,6 +1,19 @@
 class UserPreference < ApplicationRecord
   belongs_to :user
 
+  NOTIFICATION_CATEGORY_MAP = {
+    'like'            => 'likes',
+    'comment'         => 'comments',
+    'follow'          => 'follows',
+    'follow_request'  => 'follows',
+    'follow_accepted' => 'follows',
+    'repost'          => 'reposts',
+    'repost_comment'  => 'reposts',
+    'post_edited'     => 'reposts',
+    'post_deleted'    => 'reposts',
+    'new_message'     => 'messages',
+  }.freeze
+
   validates :timezone, presence: true
   validates :locale, presence: true, inclusion: { in: %w[en tr de es fr] }
   validates :theme, inclusion: { in: %w[light dark auto] }
@@ -9,6 +22,14 @@ class UserPreference < ApplicationRecord
 
   # Default values are set in migration, but we can also set them here
   after_initialize :set_defaults, if: :new_record?
+
+  def notify_enabled?(notification_type)
+    category = NOTIFICATION_CATEGORY_MAP[notification_type]
+    return true unless category
+
+    settings = notification_settings || {}
+    settings.fetch(category, true)
+  end
 
   private
 

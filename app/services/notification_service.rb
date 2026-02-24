@@ -22,6 +22,7 @@ class NotificationService
     unless ADMIN_TYPES.include?(type)
       return if recipient == actor
       return if recipient.any_block_between?(actor)
+      return unless recipient.preference.notify_enabled?(type)
     end
 
     Notification.create!(
