@@ -8,7 +8,8 @@ class PostMedium < ApplicationRecord
 
   # Scopes
   scope :videos, -> { where(media_type: 'video') }
-  scope :links, -> { where(media_type: 'link') }
+  scope :links, -> { where(media_type: 'link', removed_at: nil) }
+  scope :links_with_removed, -> { where(media_type: 'link') }
   scope :polls, -> { where(media_type: 'poll') }
   scope :documents, -> { where(media_type: 'document') }
 
@@ -26,5 +27,9 @@ class PostMedium < ApplicationRecord
 
   def document?
     media_type == 'document'
+  end
+
+  def removed?
+    removed_at.present?
   end
 end

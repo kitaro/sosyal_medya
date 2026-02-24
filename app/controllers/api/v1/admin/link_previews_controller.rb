@@ -4,44 +4,70 @@ module Api
       class LinkPreviewsController < BaseController
         # GET /api/v1/admin/link_previews/stats
         def stats
-          total = PostMedium.links.count
-          recent_count = PostMedium.links.where('created_at >= ?', 7.days.ago).count
+          links = PostMedium.links_with_removed.reorder('')
 
-          domain_stats = PostMedium.links
-                           .select("regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', '') AS domain")
+          total = links.count
+          recent_count = links.where('post_media.created_at >= ?', 7.days.ago).count
+          removed_count = links.where.not(removed_at: nil).count
+
+          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
+
+          domain_stats = links
+                           .select("#{domain_expr} AS domain")
                            .group('domain')
 
           unique_domains = domain_stats.length
 
-          top = PostMedium.links
-                  .select("regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', '') AS domain, COUNT(*) AS cnt")
+          top = links
+                  .select("#{domain_expr} AS domain, COUNT(*) AS cnt")
                   .group('domain')
                   .order('cnt DESC')
                   .limit(1)
                   .first
 
+          top_link = links
+                       .select("media_url AS url, COUNT(*) AS cnt, (array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS title")
+                       .group('media_url')
+                       .order('cnt DESC')
+                       .limit(1)
+                       .first
+
           render json: {
             total: total,
             unique_domains: unique_domains,
             recent_count: recent_count,
-            top_domain: top ? { domain: top.domain, posts_count: top.cnt } : nil
+            removed_count: removed_count,
+            top_domain: top ? { domain: top.domain, posts_count: top.cnt } : nil,
+            top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
           }
         end
 
         # GET /api/v1/admin/link_previews
         def index
-          base = PostMedium.links
+          links = PostMedium.links_with_removed.reorder('')
+
+          if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
+            links = links.where('post_media.created_at >= ?', date.beginning_of_day)
+          end
+          if params[:date_to].present? && (date = safe_parse_date(params[:date_to]))
+            links = links.where('post_media.created_at <= ?', date.end_of_day)
+          end
+
+          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
+
+          base = links
                    .select(
-                     "regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', '') AS domain",
+                     "#{domain_expr} AS domain",
                      'COUNT(*) AS posts_count',
                      'MIN(post_media.created_at) AS first_seen',
                      'MAX(post_media.created_at) AS last_seen',
                      "(array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS sample_title"
                    )
-                   .group('domain')
+                   .group(Arel.sql(domain_expr))
 
           if params[:search].present?
-            base = base.having("regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', '') ILIKE ?", "%#{params[:search]}%")
+            search_term = ActiveRecord::Base.connection.quote("%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%")
+            base = base.having(Arel.sql("#{domain_expr} ILIKE #{search_term}"))
           end
 
           # Count total before pagination
@@ -70,6 +96,184 @@ module Api
                 first_seen: d.first_seen,
                 last_seen: d.last_seen,
                 sample_title: d.sample_title
+              }
+            },
+            meta: {
+              current_page: page,
+              total_pages: total_pages,
+              total_count: total_count
+            }
+          }
+        end
+
+        # GET /api/v1/admin/link_previews/domain_stats?domain=example.com
+        def domain_stats
+          return render(json: { error: 'domain is required' }, status: :bad_request) if params[:domain].blank?
+
+          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
+          domain_term = ActiveRecord::Base.connection.quote(params[:domain])
+
+          scope = PostMedium.links_with_removed.reorder('')
+                    .where(Arel.sql("#{domain_expr} = #{domain_term}"))
+
+          total_posts = scope.count
+          unique_links = scope.distinct.count(:media_url)
+          recent_count = scope.where('post_media.created_at >= ?', 7.days.ago).count
+          removed_count = scope.where.not(removed_at: nil).count
+
+          top_link = scope
+                       .select("media_url AS url, COUNT(*) AS cnt, (array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS title")
+                       .group('media_url')
+                       .order('cnt DESC')
+                       .limit(1)
+                       .first
+
+          render json: {
+            total_posts: total_posts,
+            unique_links: unique_links,
+            recent_count: recent_count,
+            removed_count: removed_count,
+            top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
+          }
+        end
+
+        # GET /api/v1/admin/link_previews/domain_links?domain=example.com
+        def domain_links
+          return render(json: { error: 'domain is required' }, status: :bad_request) if params[:domain].blank?
+
+          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
+          domain_term = ActiveRecord::Base.connection.quote(params[:domain])
+
+          scope = PostMedium.links_with_removed.reorder('')
+                    .where(Arel.sql("#{domain_expr} = #{domain_term}"))
+
+          render json: build_grouped_links(scope)
+        end
+
+        # GET /api/v1/admin/link_previews/all_links
+        def all_links
+          scope = PostMedium.links_with_removed.reorder('')
+
+          render json: build_grouped_links(scope)
+        end
+
+        # DELETE /api/v1/admin/link_previews/remove_link
+        def remove_link
+          return render(json: { error: 'url is required' }, status: :bad_request) if params[:url].blank?
+
+          records = PostMedium.links_with_removed.reorder('').where(media_url: params[:url], removed_at: nil)
+          count = records.count
+
+          if count.zero?
+            return render(json: { error: 'No active links found for this URL' }, status: :not_found)
+          end
+
+          first_record = records.first
+          records.update_all(removed_at: Time.current)
+          log_admin_action('remove_link', first_record)
+
+          render json: { message: 'Link removed', removed_count: count }
+        end
+
+        # POST /api/v1/admin/link_previews/restore_link
+        def restore_link
+          return render(json: { error: 'url is required' }, status: :bad_request) if params[:url].blank?
+
+          records = PostMedium.links_with_removed.reorder('').where(media_url: params[:url]).where.not(removed_at: nil)
+          count = records.count
+
+          if count.zero?
+            return render(json: { error: 'No removed links found for this URL' }, status: :not_found)
+          end
+
+          first_record = records.first
+          records.update_all(removed_at: nil)
+          log_admin_action('restore_link', first_record)
+
+          render json: { message: 'Link restored', restored_count: count }
+        end
+
+        private
+
+        def build_grouped_links(scope)
+          case params[:status]
+          when 'active'
+            scope = scope.where(removed_at: nil)
+          when 'removed'
+            scope = scope.where.not(removed_at: nil)
+          end
+
+          if params[:search].present?
+            search_term = "%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%"
+            scope = scope.where(
+              "media_url ILIKE :q OR post_media.media_data->>'title' ILIKE :q",
+              q: search_term
+            )
+          end
+
+          if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
+            scope = scope.where('post_media.created_at >= ?', date.beginning_of_day)
+          end
+          if params[:date_to].present? && (date = safe_parse_date(params[:date_to]))
+            scope = scope.where('post_media.created_at <= ?', date.end_of_day)
+          end
+
+          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
+
+          base = scope.select(
+            'media_url AS url',
+            'COUNT(*) AS share_count',
+            "(array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS title",
+            "(array_agg(post_media.media_data->>'description' ORDER BY post_media.created_at DESC))[1] AS description",
+            "(array_agg(post_media.media_data->>'image_url' ORDER BY post_media.created_at DESC))[1] AS image_url",
+            "#{domain_expr} AS domain",
+            'MAX(post_media.created_at) AS last_shared',
+            'bool_or(post_media.removed_at IS NOT NULL) AS is_removed'
+          ).group('media_url')
+
+          ordered = case params[:sort_by]
+                    when 'newest' then base.order('last_shared DESC')
+                    when 'oldest' then base.order('last_shared ASC')
+                    when 'name' then base.order('url ASC')
+                    else base.order('share_count DESC, last_shared DESC')
+                    end
+
+          page = [params[:page].to_i, 1].max
+          per_page = 20
+          count_sql = "SELECT COUNT(*) FROM (#{base.to_sql}) AS subquery"
+          total_count = ActiveRecord::Base.connection.select_value(count_sql).to_i
+          total_pages = (total_count.to_f / per_page).ceil
+
+          grouped = ordered.limit(per_page).offset((page - 1) * per_page)
+
+          urls = grouped.map(&:url)
+          all_media = PostMedium.links_with_removed.reorder('')
+                        .where(media_url: urls)
+                        .includes(post: :user)
+                        .order(created_at: :desc)
+          media_by_url = all_media.group_by(&:media_url)
+
+          {
+            links: grouped.map { |g|
+              posts = (media_by_url[g.url] || []).filter_map { |m|
+                next unless m.post
+                {
+                  id: m.post.id,
+                  short_code: m.post.short_code,
+                  content: m.post.content.truncate(100),
+                  username: m.post.user&.username,
+                  created_at: m.created_at
+                }
+              }
+              {
+                url: g.url,
+                title: g.title,
+                description: g.description,
+                image_url: g.image_url,
+                share_count: g.share_count,
+                domain: g.domain,
+                is_removed: g.is_removed,
+                posts: posts
               }
             },
             meta: {

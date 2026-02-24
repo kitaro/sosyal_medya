@@ -38,7 +38,7 @@ module PostSerializer
       end
     end
 
-    link_media = post.post_media.find { |m| m.link? }
+    link_media = post.post_media.find { |m| m.link? && !m.removed? }
     if link_media
       data[:link_preview] = (link_media.media_data || {}).merge('url' => link_media.media_url)
     end
@@ -112,7 +112,7 @@ module PostSerializer
       feed_item_key: row['repost_user_id'].present? ? "repost-#{row['repost_user_id']}-#{post.id}" : "post-#{post.id}"
     }
 
-    link_media = post.post_media.find { |m| m.link? }
+    link_media = post.post_media.find { |m| m.link? && !m.removed? }
     if link_media
       data[:link_preview] = (link_media.media_data || {}).merge('url' => link_media.media_url)
     end

@@ -234,6 +234,11 @@ Rails.application.routes.draw do
         resources :link_previews, only: [] do
           collection do
             get 'stats'
+            get 'domain_stats'
+            get 'domain_links'
+            get 'all_links'
+            delete 'remove_link'
+            post 'restore_link'
             get '/', action: :index
           end
         end
