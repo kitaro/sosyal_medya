@@ -148,6 +148,7 @@ module Api
             likes_count: post.likes_count,
             comments_count: post.comments_count,
             reposts_count: post.reposts_count,
+            views_count: post.views_count,
             user_id: post.user_id,
             username: post.user.username,
             category: post.primary_category&.name,

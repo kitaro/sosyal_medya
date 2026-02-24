@@ -77,7 +77,8 @@ module Api
             include_media: true,
             detailed_media: true,
             include_all_categories: true,
-            include_current_user_state: true
+            include_current_user_state: true,
+            include_views_count: true
           )
         }
       end

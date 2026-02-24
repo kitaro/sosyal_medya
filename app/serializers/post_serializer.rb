@@ -4,6 +4,7 @@ module PostSerializer
   def serialize_post(post, include_visibility: false, include_reposts_count: false,
                      include_category: false, include_media: false, detailed_media: false,
                      include_all_categories: false, include_current_user_state: false,
+                     include_views_count: false,
                      liked_post_ids: nil, bookmarked_post_ids: nil, reposted_post_ids: nil,
                      preview_comments_map: nil)
     data = {
@@ -20,6 +21,7 @@ module PostSerializer
 
     data[:visibility] = post.visibility if include_visibility
     data[:reposts_count] = post.reposts_count if include_reposts_count
+    data[:views_count] = post.views_count if include_views_count
 
     if include_category && post.primary_category
       data[:primary_category] = serialize_category_compact(post.primary_category)

@@ -25,6 +25,7 @@ module Api
                    when 'oldest'       then @posts.order(created_at: :asc)
                    when 'most_liked'   then @posts.order(likes_count: :desc, created_at: :desc)
                    when 'most_commented' then @posts.order(comments_count: :desc, created_at: :desc)
+                   when 'most_viewed'  then @posts.order(views_count: :desc, created_at: :desc)
                    when 'most_engagement' then @posts.order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC, created_at DESC'))
                    else @posts.order(created_at: :desc) # newest (default)
                    end
@@ -68,7 +69,8 @@ module Api
               (SELECT COUNT(*) FROM likes) AS total_likes,
               (SELECT COUNT(*) FROM comments) AS total_comments,
               (SELECT COUNT(*) FROM reposts) AS total_reposts,
-              (SELECT COUNT(*) FROM bookmarks) AS total_bookmarks
+              (SELECT COUNT(*) FROM bookmarks) AS total_bookmarks,
+              (SELECT COALESCE(SUM(views_count), 0) FROM posts) AS total_views
           SQL
 
           total_posts = post_counts[:total].to_i
@@ -81,6 +83,7 @@ module Api
               total_likes: total_likes,
               total_comments: total_comments,
               total_reposts: engagement['total_reposts'].to_i,
+              total_views: engagement['total_views'].to_i,
               total_bookmarks: engagement['total_bookmarks'].to_i,
               avg_likes_per_post: total_posts > 0 ? (total_likes.to_f / total_posts).round(2) : 0,
               avg_comments_per_post: total_posts > 0 ? (total_comments.to_f / total_posts).round(2) : 0
@@ -235,6 +238,7 @@ module Api
             likes_count: post.likes_count,
             comments_count: post.comments_count,
             reposts_count: post.reposts_count,
+            views_count: post.views_count,
             is_deleted: post.deleted?,
             pinned_at: post.pinned_at,
             created_at: post.created_at,
@@ -266,6 +270,7 @@ module Api
             total_likes: post.likes_count,
             total_comments: post.comments_count,
             total_reposts: post.reposts_count,
+            total_views: post.views_count,
             total_bookmarks: post.bookmarks.size,
             engagement_rate: calculate_engagement_rate(post)
           }

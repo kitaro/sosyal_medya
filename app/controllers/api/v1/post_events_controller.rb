@@ -1,27 +1,27 @@
 class Api::V1::PostEventsController < ApplicationController
   before_action :authenticate_user!
 
-  ALLOWED_EVENT_TYPES = %w[view read impression scroll_past].freeze
-
+  # POST /api/v1/post_events
+  # Body: { post_ids: [1, 2, 3] }
   def create
-    events = params.require(:events)
+    post_ids = Array(params[:post_ids]).map(&:to_i).uniq.select(&:positive?)
+    return head :ok if post_ids.empty? || post_ids.size > 50
 
-    return head :bad_request if events.size > 50
+    # Son 24 saatte zaten görüntülenen postları filtrele
+    already_viewed = PostEvent.where(
+      user_id: current_user.id, post_id: post_ids, event_type: :view
+    ).where('created_at > ?', 24.hours.ago).pluck(:post_id).to_set
 
-    rows = events.filter_map do |e|
-      next unless e[:post_id].to_i > 0
-      next unless ALLOWED_EVENT_TYPES.include?(e[:event_type])
+    new_ids = post_ids.reject { |id| already_viewed.include?(id) }
+    return head :ok if new_ids.empty?
 
-      {
-        user_id: current_user.id,
-        post_id: e[:post_id].to_i,
-        event_type: e[:event_type],
-        duration_ms: [e[:duration_ms].to_i, 0].max,
-        created_at: Time.current
-      }
+    now = Time.current
+    rows = new_ids.map do |pid|
+      { user_id: current_user.id, post_id: pid, event_type: 0, created_at: now }
     end
 
-    PostEvent.insert_all(rows) if rows.any?
+    PostEvent.insert_all(rows)
+    Post.where(id: new_ids).update_all('views_count = views_count + 1')
 
     head :ok
   end

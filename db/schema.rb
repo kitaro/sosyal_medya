@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_23_235147) do
+ActiveRecord::Schema[8.1].define(version: 2026_02_24_003122) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -315,6 +315,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_23_235147) do
     t.string "short_code", limit: 8, null: false
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
+    t.integer "views_count", default: 0, null: false
     t.string "visibility", default: "public", null: false
     t.index "lower((short_code)::text)", name: "index_posts_on_lower_short_code", unique: true
     t.index ["content"], name: "index_posts_on_content_trgm", opclass: :gin_trgm_ops, using: :gin

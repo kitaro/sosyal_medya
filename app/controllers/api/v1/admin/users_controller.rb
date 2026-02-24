@@ -121,6 +121,7 @@ module Api
                    when 'oldest'         then @posts.order(created_at: :asc)
                    when 'most_liked'     then @posts.order(likes_count: :desc, created_at: :desc)
                    when 'most_commented' then @posts.order(comments_count: :desc, created_at: :desc)
+                   when 'most_viewed'    then @posts.order(views_count: :desc, created_at: :desc)
                    when 'most_engagement' then @posts.order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC, created_at DESC'))
                    else @posts.order(Arel.sql('pinned_at IS NULL, pinned_at DESC, created_at DESC'))
                    end
@@ -138,6 +139,7 @@ module Api
                 likes_count: post.likes_count,
                 comments_count: post.comments_count,
                 reposts_count: post.reposts_count,
+                views_count: post.views_count,
                 is_deleted: post.deleted?,
                 pinned_at: post.pinned_at,
                 created_at: post.created_at,
