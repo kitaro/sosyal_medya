@@ -120,6 +120,10 @@ module Api
 
         ModerationJob.perform_later(@post.id)
 
+        if (url = extract_first_url(@post.content))
+          FetchLinkPreviewJob.perform_later(@post.id, url)
+        end
+
         render json: {
           post: serialize_post(@post,
             include_visibility: true,
@@ -219,6 +223,10 @@ module Api
 
       def post_params
         params.require(:post).permit(:content, :primary_category_id, :visibility)
+      end
+
+      def extract_first_url(text)
+        text&.match(%r{https?://[^\s<]+})&.[](0)
       end
     end
   end

@@ -34,8 +34,13 @@ module PostSerializer
         data[:media] = post.post_media.map { |m| { type: m.media_type, url: m.media_url, data: m.media_data } }
       else
         data[:images] = post.post_images.map { |img| { url: img.image_url } }
-        data[:media] = post.post_media.map { |m| { type: m.media_type, url: m.media_url } }
+        data[:media] = post.post_media.map { |m| { type: m.media_type, url: m.media_url, data: m.media_data } }
       end
+    end
+
+    link_media = post.post_media.find { |m| m.link? }
+    if link_media
+      data[:link_preview] = (link_media.media_data || {}).merge('url' => link_media.media_url)
     end
 
     if liked_post_ids
@@ -106,6 +111,11 @@ module PostSerializer
       categories: post.categories.select { |c| c.user_id.nil? || c.is_public }.map { |c| serialize_category_compact(c) },
       feed_item_key: row['repost_user_id'].present? ? "repost-#{row['repost_user_id']}-#{post.id}" : "post-#{post.id}"
     }
+
+    link_media = post.post_media.find { |m| m.link? }
+    if link_media
+      data[:link_preview] = (link_media.media_data || {}).merge('url' => link_media.media_url)
+    end
 
     if row['repost_user_id'].present?
       repost_user_id = row['repost_user_id'].to_i
