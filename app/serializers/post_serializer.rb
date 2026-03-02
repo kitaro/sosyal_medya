@@ -29,12 +29,13 @@ module PostSerializer
     end
 
     if include_media
+      active_media = post.post_media.reject(&:removed?)
       if detailed_media
         data[:images] = post.post_images.map { |img| { url: img.image_url, position: img.position } }
-        data[:media] = post.post_media.map { |m| { type: m.media_type, url: m.media_url, data: m.media_data } }
+        data[:media] = active_media.map { |m| { type: m.media_type, url: m.media_url, data: m.media_data } }
       else
         data[:images] = post.post_images.map { |img| { url: img.image_url } }
-        data[:media] = post.post_media.map { |m| { type: m.media_type, url: m.media_url, data: m.media_data } }
+        data[:media] = active_media.map { |m| { type: m.media_type, url: m.media_url, data: m.media_data } }
       end
     end
 
@@ -42,6 +43,9 @@ module PostSerializer
     if link_media
       data[:link_preview] = (link_media.media_data || {}).merge('url' => link_media.media_url)
     end
+
+    removed_urls = removed_link_urls(post)
+    data[:removed_link_urls] = removed_urls if removed_urls.present?
 
     if liked_post_ids
       data[:liked_by_current_user] = liked_post_ids.include?(post.id)
@@ -116,6 +120,9 @@ module PostSerializer
     if link_media
       data[:link_preview] = (link_media.media_data || {}).merge('url' => link_media.media_url)
     end
+
+    removed_urls = removed_link_urls(post)
+    data[:removed_link_urls] = removed_urls if removed_urls.present?
 
     if row['repost_user_id'].present?
       repost_user_id = row['repost_user_id'].to_i
@@ -208,6 +215,13 @@ module PostSerializer
   def preload_following_ids(user)
     return Set.new unless user
     Followship.where(follower_id: user.id, status: 'accepted').pluck(:followed_id).to_set
+  end
+
+  # Kaldırılmış link URL'lerini döndür (frontend plain text + uyarı ikonu gösterecek)
+  def removed_link_urls(post)
+    post.post_media
+        .select { |m| m.link? && m.removed? }
+        .filter_map { |m| m.media_url.presence }
   end
 
   def serialize_comment_mini(comment)

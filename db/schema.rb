@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_02_133846) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_02_135725) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -57,6 +57,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_02_133846) do
     t.index ["admin_user_id"], name: "index_admin_action_logs_on_admin_user_id"
     t.index ["created_at"], name: "index_admin_action_logs_on_created_at"
     t.index ["target_type", "target_id"], name: "index_admin_action_logs_on_target_type_and_target_id"
+  end
+
+  create_table "blacklisted_domains", force: :cascade do |t|
+    t.bigint "admin_user_id", null: false
+    t.datetime "created_at", null: false
+    t.string "domain", null: false
+    t.string "reason"
+    t.datetime "updated_at", null: false
+    t.index ["admin_user_id"], name: "index_blacklisted_domains_on_admin_user_id"
+    t.index ["domain"], name: "index_blacklisted_domains_on_domain", unique: true
   end
 
   create_table "blocks", force: :cascade do |t|
@@ -538,6 +548,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_02_133846) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_action_logs", "users", column: "admin_user_id"
+  add_foreign_key "blacklisted_domains", "users", column: "admin_user_id"
   add_foreign_key "blocks", "users", column: "blocked_id"
   add_foreign_key "blocks", "users", column: "blocker_id"
   add_foreign_key "bookmarks", "posts"

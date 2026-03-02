@@ -29,6 +29,7 @@ module Api
                        .first
 
           total_clicks = LinkClick.count
+          blacklisted_count = BlacklistedDomain.count
 
           render json: {
             total: total,
@@ -36,6 +37,7 @@ module Api
             recent_count: recent_count,
             removed_count: removed_count,
             total_clicks: total_clicks,
+            blacklisted_count: blacklisted_count,
             top_domain: top ? { domain: top.domain, posts_count: top.cnt } : nil,
             top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
           }
@@ -106,6 +108,8 @@ module Api
                                {}
                              end
 
+          blacklisted_set = BlacklistedDomain.where(domain: domain_names).pluck(:domain).to_set
+
           render json: {
             domains: domains.map { |d|
               {
@@ -114,7 +118,8 @@ module Api
                 first_seen: d.first_seen,
                 last_seen: d.last_seen,
                 sample_title: d.sample_title,
-                click_count: clicks_by_domain[d.domain] || 0
+                click_count: clicks_by_domain[d.domain] || 0,
+                is_blacklisted: blacklisted_set.include?(d.domain)
               }
             },
             meta: {
@@ -146,12 +151,15 @@ module Api
           domain_urls = scope.distinct.pluck(:media_url)
           total_clicks = domain_urls.any? ? LinkClick.where(url: domain_urls).count : 0
 
+          is_blacklisted = BlacklistedDomain.exists?(domain: params[:domain])
+
           render json: {
             total_posts: total_posts,
             unique_links: unique_links,
             recent_count: recent_count,
             removed_count: removed_count,
             total_clicks: total_clicks,
+            is_blacklisted: is_blacklisted,
             top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
           }
         end
@@ -203,6 +211,91 @@ module Api
           log_admin_action('bulk_remove_links', first_record)
 
           render json: { message: "#{count} links removed", removed_count: count }
+        end
+
+        # GET /api/v1/admin/link_previews/blacklist
+        def blacklist
+          scope = BlacklistedDomain.includes(:admin_user).order(created_at: :desc)
+
+          if params[:search].present?
+            search_term = "%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%"
+            scope = scope.where('domain ILIKE ?', search_term)
+          end
+
+          total_count = scope.count
+          page = [params[:page].to_i, 1].max
+          per_page = 20
+          total_pages = (total_count.to_f / per_page).ceil
+
+          domains = scope.limit(per_page).offset((page - 1) * per_page)
+
+          render json: {
+            domains: domains.map { |d|
+              {
+                id: d.id,
+                domain: d.domain,
+                reason: d.reason,
+                admin_user: { id: d.admin_user.id, username: d.admin_user.username },
+                created_at: d.created_at
+              }
+            },
+            meta: {
+              current_page: page,
+              total_pages: total_pages,
+              total_count: total_count
+            }
+          }
+        end
+
+        # POST /api/v1/admin/link_previews/blacklist
+        def add_blacklist
+          domain = params[:domain].to_s.strip.downcase
+          return render(json: { error: 'domain is required' }, status: :bad_request) if domain.blank?
+
+          record = BlacklistedDomain.new(
+            domain: domain,
+            reason: params[:reason].presence,
+            admin_user: current_user
+          )
+
+          unless record.save
+            return render(json: { error: record.errors.full_messages.join(', ') }, status: :unprocessable_entity)
+          end
+
+          # Soft-delete all existing link previews for this domain
+          domain_term = ActiveRecord::Base.connection.quote(domain)
+          removed = PostMedium.links_with_removed.reorder('')
+                      .where(Arel.sql("#{DOMAIN_EXPR} = #{domain_term}"))
+                      .where(removed_at: nil)
+                      .update_all(removed_at: Time.current)
+
+          log_admin_action('add_blacklist', record)
+
+          render json: {
+            message: 'Domain blacklisted',
+            domain: {
+              id: record.id,
+              domain: record.domain,
+              reason: record.reason,
+              admin_user: { id: current_user.id, username: current_user.username },
+              created_at: record.created_at
+            },
+            removed_links: removed
+          }
+        end
+
+        # DELETE /api/v1/admin/link_previews/remove_blacklist
+        def remove_blacklist
+          domain = params[:domain].to_s.strip.downcase
+          return render(json: { error: 'domain is required' }, status: :bad_request) if domain.blank?
+
+          record = BlacklistedDomain.find_by(domain: domain)
+          return render(json: { error: 'Domain not found in blacklist' }, status: :not_found) unless record
+
+          log_admin_action('remove_blacklist', record)
+          record.destroy!
+
+          render json: { message: 'Domain removed from blacklist' }
         end
 
         # POST /api/v1/admin/link_previews/restore_link

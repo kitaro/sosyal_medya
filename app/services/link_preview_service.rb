@@ -5,6 +5,7 @@ class LinkPreviewService
 
   def self.fetch(url)
     return nil unless valid_url?(url)
+    return nil if BlacklistedDomain.blocked?(url)
 
     cache_key = "link_preview:#{Digest::SHA256.hexdigest(url)}"
     Rails.cache.fetch(cache_key, expires_in: CACHE_TTL) do

@@ -243,6 +243,9 @@ Rails.application.routes.draw do
             delete 'remove_link'
             delete 'bulk_remove_links'
             post 'restore_link'
+            get 'blacklist'
+            post 'blacklist', action: :add_blacklist
+            delete 'remove_blacklist'
             get '/', action: :index
           end
         end
