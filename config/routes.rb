@@ -238,6 +238,7 @@ Rails.application.routes.draw do
             get 'domain_links'
             get 'all_links'
             delete 'remove_link'
+            delete 'bulk_remove_links'
             post 'restore_link'
             get '/', action: :index
           end

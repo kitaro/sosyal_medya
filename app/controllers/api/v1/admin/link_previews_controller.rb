@@ -158,6 +158,24 @@ module Api
           render json: { message: 'Link removed', removed_count: count }
         end
 
+        # DELETE /api/v1/admin/link_previews/bulk_remove_links
+        def bulk_remove_links
+          urls = params[:urls]
+          return render(json: { error: 'urls is required' }, status: :bad_request) if urls.blank?
+
+          records = PostMedium.links_with_removed.reorder('').where(media_url: urls, removed_at: nil)
+          first_record = records.first
+
+          if first_record.nil?
+            return render(json: { error: 'No active links found' }, status: :not_found)
+          end
+
+          count = records.update_all(removed_at: Time.current)
+          log_admin_action('bulk_remove_links', first_record)
+
+          render json: { message: "#{count} links removed", removed_count: count }
+        end
+
         # POST /api/v1/admin/link_previews/restore_link
         def restore_link
           return render(json: { error: 'url is required' }, status: :bad_request) if params[:url].blank?
