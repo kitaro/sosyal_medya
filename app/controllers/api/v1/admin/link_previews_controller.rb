@@ -2,6 +2,8 @@ module Api
   module V1
     module Admin
       class LinkPreviewsController < BaseController
+        DOMAIN_EXPR = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')".freeze
+
         # GET /api/v1/admin/link_previews/stats
         def stats
           links = PostMedium.links_with_removed.reorder('')
@@ -10,16 +12,10 @@ module Api
           recent_count = links.where('post_media.created_at >= ?', 7.days.ago).count
           removed_count = links.where.not(removed_at: nil).count
 
-          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
-
-          domain_stats = links
-                           .select("#{domain_expr} AS domain")
-                           .group('domain')
-
-          unique_domains = domain_stats.length
+          unique_domains = links.select("DISTINCT #{DOMAIN_EXPR}").count
 
           top = links
-                  .select("#{domain_expr} AS domain, COUNT(*) AS cnt")
+                  .select("#{DOMAIN_EXPR} AS domain, COUNT(*) AS cnt")
                   .group('domain')
                   .order('cnt DESC')
                   .limit(1)
@@ -53,21 +49,19 @@ module Api
             links = links.where('post_media.created_at <= ?', date.end_of_day)
           end
 
-          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
-
           base = links
                    .select(
-                     "#{domain_expr} AS domain",
+                     "#{DOMAIN_EXPR} AS domain",
                      'COUNT(*) AS posts_count',
                      'MIN(post_media.created_at) AS first_seen',
                      'MAX(post_media.created_at) AS last_seen',
                      "(array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS sample_title"
                    )
-                   .group(Arel.sql(domain_expr))
+                   .group(Arel.sql(DOMAIN_EXPR))
 
           if params[:search].present?
             search_term = ActiveRecord::Base.connection.quote("%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%")
-            base = base.having(Arel.sql("#{domain_expr} ILIKE #{search_term}"))
+            base = base.having(Arel.sql("#{DOMAIN_EXPR} ILIKE #{search_term}"))
           end
 
           # Count total before pagination
@@ -110,11 +104,7 @@ module Api
         def domain_stats
           return render(json: { error: 'domain is required' }, status: :bad_request) if params[:domain].blank?
 
-          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
-          domain_term = ActiveRecord::Base.connection.quote(params[:domain])
-
-          scope = PostMedium.links_with_removed.reorder('')
-                    .where(Arel.sql("#{domain_expr} = #{domain_term}"))
+          scope = domain_scope(params[:domain])
 
           total_posts = scope.count
           unique_links = scope.distinct.count(:media_url)
@@ -141,13 +131,7 @@ module Api
         def domain_links
           return render(json: { error: 'domain is required' }, status: :bad_request) if params[:domain].blank?
 
-          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
-          domain_term = ActiveRecord::Base.connection.quote(params[:domain])
-
-          scope = PostMedium.links_with_removed.reorder('')
-                    .where(Arel.sql("#{domain_expr} = #{domain_term}"))
-
-          render json: build_grouped_links(scope)
+          render json: build_grouped_links(domain_scope(params[:domain]))
         end
 
         # GET /api/v1/admin/link_previews/all_links
@@ -162,14 +146,13 @@ module Api
           return render(json: { error: 'url is required' }, status: :bad_request) if params[:url].blank?
 
           records = PostMedium.links_with_removed.reorder('').where(media_url: params[:url], removed_at: nil)
-          count = records.count
+          first_record = records.first
 
-          if count.zero?
+          if first_record.nil?
             return render(json: { error: 'No active links found for this URL' }, status: :not_found)
           end
 
-          first_record = records.first
-          records.update_all(removed_at: Time.current)
+          count = records.update_all(removed_at: Time.current)
           log_admin_action('remove_link', first_record)
 
           render json: { message: 'Link removed', removed_count: count }
@@ -180,20 +163,25 @@ module Api
           return render(json: { error: 'url is required' }, status: :bad_request) if params[:url].blank?
 
           records = PostMedium.links_with_removed.reorder('').where(media_url: params[:url]).where.not(removed_at: nil)
-          count = records.count
+          first_record = records.first
 
-          if count.zero?
+          if first_record.nil?
             return render(json: { error: 'No removed links found for this URL' }, status: :not_found)
           end
 
-          first_record = records.first
-          records.update_all(removed_at: nil)
+          count = records.update_all(removed_at: nil)
           log_admin_action('restore_link', first_record)
 
           render json: { message: 'Link restored', restored_count: count }
         end
 
         private
+
+        def domain_scope(domain)
+          domain_term = ActiveRecord::Base.connection.quote(domain)
+          PostMedium.links_with_removed.reorder('')
+            .where(Arel.sql("#{DOMAIN_EXPR} = #{domain_term}"))
+        end
 
         def build_grouped_links(scope)
           case params[:status]
@@ -218,15 +206,13 @@ module Api
             scope = scope.where('post_media.created_at <= ?', date.end_of_day)
           end
 
-          domain_expr = "regexp_replace(regexp_replace(regexp_replace(media_url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
-
           base = scope.select(
             'media_url AS url',
             'COUNT(*) AS share_count',
             "(array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS title",
             "(array_agg(post_media.media_data->>'description' ORDER BY post_media.created_at DESC))[1] AS description",
             "(array_agg(post_media.media_data->>'image_url' ORDER BY post_media.created_at DESC))[1] AS image_url",
-            "#{domain_expr} AS domain",
+            "#{DOMAIN_EXPR} AS domain",
             'MAX(post_media.created_at) AS last_shared',
             'bool_or(post_media.removed_at IS NOT NULL) AS is_removed'
           ).group('media_url')
