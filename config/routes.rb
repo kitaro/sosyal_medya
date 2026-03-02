@@ -182,6 +182,9 @@ Rails.application.routes.draw do
       # 🔹 Post Events (analytics)
       resources :post_events, only: [:create]
 
+      # 🔹 Link Click Tracking
+      resources :link_clicks, only: [:create]
+
       # Admin Routes (with authentication middleware)
       namespace :admin do
         resources :users do

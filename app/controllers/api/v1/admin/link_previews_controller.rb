@@ -28,11 +28,14 @@ module Api
                        .limit(1)
                        .first
 
+          total_clicks = LinkClick.count
+
           render json: {
             total: total,
             unique_domains: unique_domains,
             recent_count: recent_count,
             removed_count: removed_count,
+            total_clicks: total_clicks,
             top_domain: top ? { domain: top.domain, posts_count: top.cnt } : nil,
             top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
           }
@@ -90,6 +93,19 @@ module Api
 
           domains = ordered.limit(per_page).offset(offset)
 
+          # Domain başına tıklama sayıları
+          domain_names = domains.map(&:domain)
+          click_domain_expr = "regexp_replace(regexp_replace(regexp_replace(url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
+          clicks_by_domain = if domain_names.any?
+                               quoted = domain_names.map { |d| ActiveRecord::Base.connection.quote(d) }.join(',')
+                               LinkClick
+                                 .where(Arel.sql("#{click_domain_expr} IN (#{quoted})"))
+                                 .group(Arel.sql(click_domain_expr))
+                                 .count
+                             else
+                               {}
+                             end
+
           render json: {
             domains: domains.map { |d|
               {
@@ -97,7 +113,8 @@ module Api
                 posts_count: d.posts_count,
                 first_seen: d.first_seen,
                 last_seen: d.last_seen,
-                sample_title: d.sample_title
+                sample_title: d.sample_title,
+                click_count: clicks_by_domain[d.domain] || 0
               }
             },
             meta: {
@@ -126,11 +143,15 @@ module Api
                        .limit(1)
                        .first
 
+          domain_urls = scope.distinct.pluck(:media_url)
+          total_clicks = domain_urls.any? ? LinkClick.where(url: domain_urls).count : 0
+
           render json: {
             total_posts: total_posts,
             unique_links: unique_links,
             recent_count: recent_count,
             removed_count: removed_count,
+            total_clicks: total_clicks,
             top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
           }
         end
@@ -267,6 +288,8 @@ module Api
           grouped = ordered.limit(per_page).offset((page - 1) * per_page)
 
           urls = grouped.map(&:url)
+          clicks_by_url = LinkClick.where(url: urls).group(:url).count
+
           all_media = PostMedium.links_with_removed.reorder('')
                         .where(media_url: urls)
                         .includes(post: :user)
@@ -293,6 +316,7 @@ module Api
                 share_count: g.share_count,
                 domain: g.domain,
                 is_removed: g.is_removed,
+                click_count: clicks_by_url[g.url] || 0,
                 posts: posts
               }
             },
