@@ -18,6 +18,12 @@ module Api
           nil
         end
 
+        def safe_parse_datetime(datetime_string)
+          Time.zone.parse(datetime_string)
+        rescue ArgumentError, TypeError
+          nil
+        end
+
         def log_admin_action(action, target)
           target_label = if target.respond_to?(:username)
                            "user #{target.username}"

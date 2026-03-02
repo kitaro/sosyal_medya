@@ -42,11 +42,19 @@ module Api
         def index
           links = PostMedium.links_with_removed.reorder('')
 
-          if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
-            links = links.where('post_media.created_at >= ?', date.beginning_of_day)
+          if params[:date_from].present?
+            if (dt = safe_parse_datetime(params[:date_from]))
+              links = links.where('post_media.created_at >= ?', dt)
+            elsif (date = safe_parse_date(params[:date_from]))
+              links = links.where('post_media.created_at >= ?', date.beginning_of_day)
+            end
           end
-          if params[:date_to].present? && (date = safe_parse_date(params[:date_to]))
-            links = links.where('post_media.created_at <= ?', date.end_of_day)
+          if params[:date_to].present?
+            if (dt = safe_parse_datetime(params[:date_to]))
+              links = links.where('post_media.created_at <= ?', dt)
+            elsif (date = safe_parse_date(params[:date_to]))
+              links = links.where('post_media.created_at <= ?', date.end_of_day)
+            end
           end
 
           base = links
@@ -217,11 +225,19 @@ module Api
             )
           end
 
-          if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
-            scope = scope.where('post_media.created_at >= ?', date.beginning_of_day)
+          if params[:date_from].present?
+            if (dt = safe_parse_datetime(params[:date_from]))
+              scope = scope.where('post_media.created_at >= ?', dt)
+            elsif (date = safe_parse_date(params[:date_from]))
+              scope = scope.where('post_media.created_at >= ?', date.beginning_of_day)
+            end
           end
-          if params[:date_to].present? && (date = safe_parse_date(params[:date_to]))
-            scope = scope.where('post_media.created_at <= ?', date.end_of_day)
+          if params[:date_to].present?
+            if (dt = safe_parse_datetime(params[:date_to]))
+              scope = scope.where('post_media.created_at <= ?', dt)
+            elsif (date = safe_parse_date(params[:date_to]))
+              scope = scope.where('post_media.created_at <= ?', date.end_of_day)
+            end
           end
 
           base = scope.select(
