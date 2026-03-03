@@ -107,6 +107,23 @@ All endpoints prefixed with `/api/v1/`. Admin endpoints under `/api/v1/admin/`.
 - **Link safety domain:** link_clicks, link_health_checks, link_reports, blacklisted_domains
 - **Moderation domain:** reports, user_warnings, content_moderations, admin_action_logs
 
+## Modules
+
+| # | Module | Description |
+|---|--------|-------------|
+| 1 | **Auth & Account** | Register, login, email verification, password reset, session management, geo-location login logs |
+| 2 | **Posts** | Text + image posts, categories, visibility (public/followers/private), edit history, hashtags |
+| 3 | **Interactions** | Like, comment, repost (quote), bookmark collections, @mentions |
+| 4 | **Follow & Block** | Follow/unfollow, follow requests (private accounts), mutual follow detection, user blocking |
+| 5 | **Messaging** | 1-1 and group chat via WebSocket, message requests, typing indicators, read receipts, emoji reactions, image attachments |
+| 6 | **Notifications** | 13 notification types (like, comment, follow, mention, DM request, moderation warnings...), real-time delivery, preference-based filtering |
+| 7 | **Discover & Search** | Unified search (users, posts, categories), trending content, engagement-based discover feed, hashtag browsing |
+| 8 | **Reports** | User/content reporting with reason categories, admin review workflow |
+| 9 | **Link Safety** | 4-layer system: heuristic pattern detection, domain blacklist, user reports with thresholds, passive health checks |
+| 10 | **Content Moderation** | Local profanity filter (sync) + OpenAI text analysis + Google Cloud Vision image analysis (async), auto soft-delete + user warning |
+| 11 | **Admin Panel** | User management (suspend/activate/delete), content moderation, category/hashtag management, link safety dashboard, CSV exports, action logs |
+| 12 | **Infrastructure** | Solid Queue (DB-backed jobs), Solid Cable (DB-backed WebSocket), Active Storage, Rack::Attack rate limiting, Pundit authorization |
+
 ## Key Features
 
 - **Authentication:** Session-based with cookie auth, email verification, geo-location tracking

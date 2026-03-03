@@ -40,7 +40,25 @@ ContentModerationService.new(post).check!    # → Result — asenkron, tam kont
 
 **Sabitler:**
 - `VISION_FLAGGED_LEVELS = %w[LIKELY VERY_LIKELY]`
-- `OPENAI_SCORE_THRESHOLDS` — kategori bazlı eşikler (0.50-0.75 arası)
+- `OPENAI_SCORE_THRESHOLDS` — kategori bazlı skor eşikleri (varsayılan: 0.70):
+
+| Kategori | Eşik | Açıklama |
+|----------|-------|----------|
+| `sexual/minors` | 0.50 | Çocuk istismarı — en düşük eşik, en hassas |
+| `hate/threatening` | 0.60 | Nefret içerikli tehdit |
+| `harassment/threatening` | 0.60 | Taciz içerikli tehdit |
+| `self-harm/intent` | 0.60 | İntihar niyeti |
+| `self-harm/instructions` | 0.60 | Kendine zarar talimatı |
+| `sexual` | 0.70 | Cinsel içerik |
+| `self-harm` | 0.70 | Kendine zarar |
+| `violence/graphic` | 0.70 | Grafik şiddet |
+| `hate` | 0.75 | Nefret söylemi |
+| `harassment` | 0.75 | Taciz |
+| `violence` | 0.75 | Şiddet |
+
+> OpenAI'ın kendi `flagged` değeri kullanılmaz — false positive oranı yüksek olduğu için kendi eşik değerlerimizle kontrol ediyoruz. Tanımsız kategoriler için varsayılan eşik **0.70**.
+>
+> Eşikleri değiştirmek için: `app/services/content_moderation_service.rb` → `OPENAI_SCORE_THRESHOLDS`
 
 **Yerel Filtre Detayları:**
 - `config/moderation/profanity_*.yml` kelime listeleri
