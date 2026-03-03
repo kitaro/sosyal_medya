@@ -290,6 +290,7 @@ module Api
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
         comments_map = preload_preview_comments(post_ids)
         following_ids_set = preload_following_ids(current_user)
+        broken_urls = preload_broken_urls(posts_map.values)
 
         serialized_posts = feed_rows.filter_map do |row|
           post = posts_map[row['post_id']]
@@ -297,7 +298,7 @@ module Api
           next if post.deleted? && row['repost_user_id'].blank?
           entry = serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
                             reposted_ids: reposted_ids, following_ids: following_ids_set,
-                            preview_comments_map: comments_map)
+                            preview_comments_map: comments_map, broken_url_set: broken_urls)
           entry[:bookmarks_received_count] = row['bookmarks_received_count'].to_i if row['bookmarks_received_count']
           entry
         end

@@ -21,6 +21,7 @@ module Api
 
         liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state(posts, current_user)
         comments_map = preload_preview_comments(posts.map(&:id))
+        broken_urls = preload_broken_urls(posts)
 
         render json: {
           hashtag: serialize_hashtag(@hashtag),
@@ -32,7 +33,8 @@ module Api
               bookmarked_post_ids: bookmarked_ids,
               reposted_post_ids: reposted_ids,
               include_current_user_state: true,
-              preview_comments_map: comments_map
+              preview_comments_map: comments_map,
+              broken_url_set: broken_urls
             )
           },
           meta: pagination_meta(posts)

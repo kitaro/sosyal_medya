@@ -22,6 +22,9 @@ class Api::V1::LinkClicksController < ApplicationController
       created_at: Time.current
     )
 
+    # Arka planda link sağlık kontrolü (son 24 saatte kontrol edilmemişse)
+    LinkHealthCheckJob.perform_later(url) if LinkHealthCheck.needs_check?(url)
+
     head :ok
   end
 end

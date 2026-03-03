@@ -6,7 +6,7 @@ module PostSerializer
                      include_all_categories: false, include_current_user_state: false,
                      include_views_count: false,
                      liked_post_ids: nil, bookmarked_post_ids: nil, reposted_post_ids: nil,
-                     preview_comments_map: nil)
+                     preview_comments_map: nil, broken_url_set: nil)
     data = {
       id: post.id,
       short_code: post.short_code,
@@ -47,6 +47,12 @@ module PostSerializer
     removed_urls = removed_link_urls(post)
     data[:removed_link_urls] = removed_urls if removed_urls.present?
 
+    broken_urls = broken_link_urls(post, broken_url_set)
+    data[:broken_link_urls] = broken_urls if broken_urls.present?
+
+    suspicious_urls = suspicious_link_urls(post)
+    data[:suspicious_link_urls] = suspicious_urls if suspicious_urls.present?
+
     if liked_post_ids
       data[:liked_by_current_user] = liked_post_ids.include?(post.id)
     elsif include_current_user_state && current_user
@@ -86,7 +92,7 @@ module PostSerializer
   # post: Post AR nesnesi, row: feed_rows hash'i
   # liked_ids/bookmarked_ids/reposted_ids: preload edilmiş Set/Hash
   # following_ids: opsiyonel, feed'de is_following göstermek için
-  def serialize_feed_row(post, row, liked_ids:, bookmarked_ids:, reposted_ids:, following_ids: nil, preview_comments_map: nil)
+  def serialize_feed_row(post, row, liked_ids:, bookmarked_ids:, reposted_ids:, following_ids: nil, preview_comments_map: nil, broken_url_set: nil)
     user_data = {
       id: post.user.id,
       username: post.user.username,
@@ -123,6 +129,12 @@ module PostSerializer
 
     removed_urls = removed_link_urls(post)
     data[:removed_link_urls] = removed_urls if removed_urls.present?
+
+    broken_urls = broken_link_urls(post, broken_url_set)
+    data[:broken_link_urls] = broken_urls if broken_urls.present?
+
+    suspicious_urls = suspicious_link_urls(post)
+    data[:suspicious_link_urls] = suspicious_urls if suspicious_urls.present?
 
     if row['repost_user_id'].present?
       repost_user_id = row['repost_user_id'].to_i
@@ -222,6 +234,38 @@ module PostSerializer
     post.post_media
         .select { |m| m.link? && m.removed? }
         .filter_map { |m| m.media_url.presence }
+  end
+
+  # Tüm postların kırık link URL'lerini tek sorguda preload et (N+1 önleme)
+  def preload_broken_urls(posts)
+    all_active_urls = posts.flat_map { |p|
+      p.post_media.select { |m| m.link? && !m.removed? }.filter_map { |m| m.media_url.presence }
+    }.uniq
+    return Set.new if all_active_urls.empty?
+
+    LinkHealthCheck.where(url: all_active_urls, healthy: false).pluck(:url).to_set
+  end
+
+  # Şüpheli (suspicious) link URL'lerini döndür — in-memory, preloaded post_media üzerinden
+  def suspicious_link_urls(post)
+    post.post_media
+        .select { |m| m.link? && !m.removed? && m.suspicious? }
+        .filter_map { |m| m.media_url.presence }
+  end
+
+  # Kırık (broken) link URL'lerini döndür — aktif linkler arasından sağlık kontrolü başarısız olanlar
+  # broken_url_set verilmişse in-memory filtre yapar (batch preload), yoksa fallback DB sorgusu
+  def broken_link_urls(post, broken_url_set = nil)
+    active_urls = post.post_media
+                      .select { |m| m.link? && !m.removed? }
+                      .filter_map { |m| m.media_url.presence }
+    return [] if active_urls.empty?
+
+    if broken_url_set
+      active_urls.select { |url| broken_url_set.include?(url) }
+    else
+      LinkHealthCheck.where(url: active_urls, healthy: false).pluck(:url)
+    end
   end
 
   def serialize_comment_mini(comment)

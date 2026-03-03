@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_02_135725) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_03_072637) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -212,6 +212,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_02_135725) do
     t.index ["user_id"], name: "index_link_clicks_on_user_id"
   end
 
+  create_table "link_health_checks", force: :cascade do |t|
+    t.integer "check_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.string "error_message"
+    t.boolean "healthy", default: true, null: false
+    t.datetime "last_checked_at", null: false
+    t.integer "status_code"
+    t.datetime "updated_at", null: false
+    t.string "url", null: false
+    t.index ["healthy", "last_checked_at"], name: "index_link_health_checks_on_healthy_and_last_checked_at"
+    t.index ["url"], name: "index_link_health_checks_on_url", unique: true
+  end
+
   create_table "message_images", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "image_url", null: false
@@ -311,12 +324,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_02_135725) do
 
   create_table "post_media", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.boolean "flagged_suspicious"
     t.json "media_data"
     t.string "media_type", null: false
     t.string "media_url"
     t.integer "position", default: 0
     t.bigint "post_id", null: false
     t.datetime "removed_at"
+    t.jsonb "suspicious_reasons"
     t.datetime "updated_at", null: false
     t.index ["media_type"], name: "index_post_media_on_media_type"
     t.index ["position"], name: "index_post_media_on_position"

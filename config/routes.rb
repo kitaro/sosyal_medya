@@ -246,6 +246,8 @@ Rails.application.routes.draw do
             get 'blacklist'
             post 'blacklist', action: :add_blacklist
             delete 'remove_blacklist'
+            get 'broken_links'
+            get 'suspicious_links'
             get '/', action: :index
           end
         end

@@ -12,6 +12,7 @@ class PostMedium < ApplicationRecord
   scope :links_with_removed, -> { where(media_type: 'link') }
   scope :polls, -> { where(media_type: 'poll') }
   scope :documents, -> { where(media_type: 'document') }
+  scope :suspicious, -> { where(flagged_suspicious: true) }
 
   def video?
     media_type == 'video'
@@ -31,5 +32,9 @@ class PostMedium < ApplicationRecord
 
   def removed?
     removed_at.present?
+  end
+
+  def suspicious?
+    flagged_suspicious?
   end
 end

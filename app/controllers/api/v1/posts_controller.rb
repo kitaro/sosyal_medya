@@ -23,6 +23,7 @@ module Api
           liked_ids, bookmarked_ids, reposted_ids = preload_current_user_state_from_ids(post_ids, current_user)
           following_ids_set = following_ids_array.to_set
           comments_map = preload_preview_comments(post_ids)
+          broken_urls = preload_broken_urls(posts_map.values)
 
           render json: {
             posts: feed_rows.filter_map do |row|
@@ -31,7 +32,7 @@ module Api
               next if post.deleted? && row['repost_user_id'].blank?
               serialize_feed_row(post, row, liked_ids: liked_ids, bookmarked_ids: bookmarked_ids,
                                 reposted_ids: reposted_ids, following_ids: following_ids_set,
-                                preview_comments_map: comments_map)
+                                preview_comments_map: comments_map, broken_url_set: broken_urls)
             end,
             meta: feed_pagination_meta(page, per_page, has_next_page)
           }
@@ -44,11 +45,12 @@ module Api
 
           empty_set = Set.new
           comments_map = preload_preview_comments(@posts.map(&:id))
+          broken_urls = preload_broken_urls(@posts.to_a)
           render json: {
             posts: @posts.map do |post|
               row = { 'post_id' => post.id, 'repost_user_id' => nil }
               serialize_feed_row(post, row, liked_ids: empty_set, bookmarked_ids: empty_set, reposted_ids: {},
-                                preview_comments_map: comments_map)
+                                preview_comments_map: comments_map, broken_url_set: broken_urls)
             end,
             meta: pagination_meta(@posts).merge(per_page: @posts.limit_value)
           }

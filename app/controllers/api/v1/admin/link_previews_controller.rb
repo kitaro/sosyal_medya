@@ -30,6 +30,8 @@ module Api
 
           total_clicks = LinkClick.count
           blacklisted_count = BlacklistedDomain.count
+          broken_links_count = LinkHealthCheck.broken.count
+          suspicious_count = links.where(flagged_suspicious: true).count
 
           render json: {
             total: total,
@@ -38,6 +40,8 @@ module Api
             removed_count: removed_count,
             total_clicks: total_clicks,
             blacklisted_count: blacklisted_count,
+            broken_links_count: broken_links_count,
+            suspicious_count: suspicious_count,
             top_domain: top ? { domain: top.domain, posts_count: top.cnt } : nil,
             top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
           }
@@ -315,6 +319,135 @@ module Api
           render json: { message: 'Link restored', restored_count: count }
         end
 
+        # GET /api/v1/admin/link_previews/suspicious_links
+        def suspicious_links
+          scope = PostMedium.links_with_removed.reorder('').where(flagged_suspicious: true)
+
+          if params[:search].present?
+            search_term = "%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%"
+            scope = scope.where(
+              "media_url ILIKE :q OR post_media.media_data->>'title' ILIKE :q",
+              q: search_term
+            )
+          end
+
+          base = scope.select(
+            'media_url AS url',
+            'COUNT(*) AS share_count',
+            "(array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS title",
+            "(array_agg(post_media.media_data->>'description' ORDER BY post_media.created_at DESC))[1] AS description",
+            "(array_agg(post_media.suspicious_reasons ORDER BY post_media.created_at DESC))[1] AS reasons",
+            "#{DOMAIN_EXPR} AS domain",
+            'MAX(post_media.created_at) AS last_shared',
+            'bool_or(post_media.removed_at IS NOT NULL) AS is_removed'
+          ).group('media_url')
+
+          ordered = case params[:sort_by]
+                    when 'newest' then base.order('last_shared DESC')
+                    when 'oldest' then base.order('last_shared ASC')
+                    when 'name' then base.order('url ASC')
+                    else base.order('share_count DESC, last_shared DESC')
+                    end
+
+          page = [params[:page].to_i, 1].max
+          per_page = 20
+          count_sql = "SELECT COUNT(*) FROM (#{base.to_sql}) AS subquery"
+          total_count = ActiveRecord::Base.connection.select_value(count_sql).to_i
+          total_pages = (total_count.to_f / per_page).ceil
+
+          grouped = ordered.limit(per_page).offset((page - 1) * per_page)
+
+          urls = grouped.map(&:url)
+
+          # Her URL için post'ları topla
+          all_media = PostMedium.links_with_removed.reorder('')
+                        .where(media_url: urls)
+                        .includes(post: :user)
+                        .order(created_at: :desc)
+          media_by_url = all_media.group_by(&:media_url)
+
+          render json: {
+            links: grouped.map { |g|
+              posts = (media_by_url[g.url] || []).filter_map { |m|
+                next unless m.post
+                {
+                  id: m.post.id,
+                  short_code: m.post.short_code,
+                  content: m.post.content.truncate(100),
+                  username: m.post.user&.username,
+                  created_at: m.created_at
+                }
+              }
+              {
+                url: g.url,
+                title: g.title,
+                description: g.description,
+                share_count: g.share_count,
+                domain: g.domain,
+                is_removed: g.is_removed,
+                reasons: g.reasons,
+                posts: posts
+              }
+            },
+            meta: {
+              current_page: page,
+              total_pages: total_pages,
+              total_count: total_count
+            }
+          }
+        end
+
+        # GET /api/v1/admin/link_previews/broken_links
+        def broken_links
+          scope = LinkHealthCheck.broken.order(last_checked_at: :desc)
+
+          if params[:search].present?
+            search_term = "%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%"
+            scope = scope.where('url ILIKE ?', search_term)
+          end
+
+          total_count = scope.count
+          page = [params[:page].to_i, 1].max
+          per_page = 20
+          total_pages = (total_count.to_f / per_page).ceil
+
+          checks = scope.limit(per_page).offset((page - 1) * per_page)
+
+          # Her kırık URL için post sayısı
+          urls = checks.map(&:url)
+          posts_counts = if urls.any?
+                           PostMedium.links_with_removed.reorder('')
+                             .where(media_url: urls, removed_at: nil)
+                             .group(:media_url).count
+                         else
+                           {}
+                         end
+
+          render json: {
+            links: checks.map { |c|
+              domain = begin
+                         URI.parse(c.url).host&.sub(/\Awww\./, '')
+                       rescue URI::InvalidURIError
+                         nil
+                       end
+              {
+                url: c.url,
+                domain: domain,
+                status_code: c.status_code,
+                error_message: c.error_message,
+                last_checked_at: c.last_checked_at,
+                check_count: c.check_count,
+                posts_count: posts_counts[c.url] || 0
+              }
+            },
+            meta: {
+              current_page: page,
+              total_pages: total_pages,
+              total_count: total_count
+            }
+          }
+        end
+
         private
 
         def domain_scope(domain)
@@ -362,7 +495,9 @@ module Api
             "(array_agg(post_media.media_data->>'image_url' ORDER BY post_media.created_at DESC))[1] AS image_url",
             "#{DOMAIN_EXPR} AS domain",
             'MAX(post_media.created_at) AS last_shared',
-            'bool_or(post_media.removed_at IS NOT NULL) AS is_removed'
+            'bool_or(post_media.removed_at IS NOT NULL) AS is_removed',
+            'bool_or(post_media.flagged_suspicious) AS flagged_suspicious',
+            "(array_agg(post_media.suspicious_reasons ORDER BY post_media.created_at DESC) FILTER (WHERE post_media.flagged_suspicious = true))[1] AS suspicious_reasons"
           ).group('media_url')
 
           ordered = case params[:sort_by]
@@ -382,6 +517,7 @@ module Api
 
           urls = grouped.map(&:url)
           clicks_by_url = LinkClick.where(url: urls).group(:url).count
+          health_by_url = LinkHealthCheck.where(url: urls).index_by(&:url)
 
           all_media = PostMedium.links_with_removed.reorder('')
                         .where(media_url: urls)
@@ -401,7 +537,8 @@ module Api
                   created_at: m.created_at
                 }
               }
-              {
+              health = health_by_url[g.url]
+              data = {
                 url: g.url,
                 title: g.title,
                 description: g.description,
@@ -410,8 +547,14 @@ module Api
                 domain: g.domain,
                 is_removed: g.is_removed,
                 click_count: clicks_by_url[g.url] || 0,
+                health_status: health ? { healthy: health.healthy, status_code: health.status_code, error_message: health.error_message, last_checked_at: health.last_checked_at } : nil,
                 posts: posts
               }
+              if g.flagged_suspicious
+                data[:flagged_suspicious] = true
+                data[:suspicious_reasons] = g.suspicious_reasons || []
+              end
+              data
             },
             meta: {
               current_page: page,
