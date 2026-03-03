@@ -478,7 +478,8 @@ module Api
           total_pages = (total_count.to_f / per_page).ceil
           items = grouped.offset((page - 1) * per_page).limit(per_page)
 
-          blacklisted_set = BlacklistedDomain.pluck(:domain).to_set
+          domain_names = items.map(&:domain)
+          blacklisted_set = BlacklistedDomain.where(domain: domain_names).pluck(:domain).to_set
 
           render json: {
             domains: items.map { |item|
@@ -573,6 +574,12 @@ module Api
             scope = scope.where(removed_at: nil)
           when 'removed'
             scope = scope.where.not(removed_at: nil)
+          when 'suspicious'
+            scope = scope.where(flagged_suspicious: true)
+          when 'blacklisted'
+            scope = scope.where(Arel.sql("#{DOMAIN_EXPR} IN (SELECT domain FROM blacklisted_domains)"))
+          when 'broken'
+            scope = scope.where(media_url: LinkHealthCheck.broken.select(:url))
           end
 
           if params[:search].present?
