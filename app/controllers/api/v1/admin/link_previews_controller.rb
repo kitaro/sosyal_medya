@@ -51,22 +51,7 @@ module Api
 
         # GET /api/v1/admin/link_previews
         def index
-          links = PostMedium.links_with_removed.reorder('')
-
-          if params[:date_from].present?
-            if (dt = safe_parse_datetime(params[:date_from]))
-              links = links.where('post_media.created_at >= ?', dt)
-            elsif (date = safe_parse_date(params[:date_from]))
-              links = links.where('post_media.created_at >= ?', date.beginning_of_day)
-            end
-          end
-          if params[:date_to].present?
-            if (dt = safe_parse_datetime(params[:date_to]))
-              links = links.where('post_media.created_at <= ?', dt)
-            elsif (date = safe_parse_date(params[:date_to]))
-              links = links.where('post_media.created_at <= ?', date.end_of_day)
-            end
-          end
+          links = apply_date_filters(PostMedium.links_with_removed.reorder(''))
 
           base = links
                    .select(
@@ -154,8 +139,7 @@ module Api
                        .limit(1)
                        .first
 
-          domain_urls = scope.distinct.pluck(:media_url)
-          total_clicks = domain_urls.any? ? LinkClick.where(url: domain_urls).count : 0
+          total_clicks = LinkClick.where(url: scope.select(:media_url)).count
 
           is_blacklisted = BlacklistedDomain.exists?(domain: params[:domain])
 
@@ -499,36 +483,12 @@ module Api
 
         # POST /api/v1/admin/link_previews/resolve_link_reports
         def resolve_link_reports
-          domain = params[:domain].to_s.strip
-          return render(json: { error: 'domain is required' }, status: :bad_request) if domain.blank?
-
-          reports = LinkReport.pending.where(domain: domain)
-          count = reports.count
-          return render(json: { error: 'No pending reports' }, status: :unprocessable_entity) if count.zero?
-
-          now = Time.current
-          reports.update_all(status: 'resolved', resolved_by_id: current_user.id, resolved_at: now, updated_at: now)
-
-          log_admin_action('resolve_link_reports', LinkReport.find_by(domain: domain) || LinkReport.new)
-
-          render json: { message: "#{count} link reports resolved", resolved_count: count }
+          update_link_reports('resolved')
         end
 
         # POST /api/v1/admin/link_previews/dismiss_link_reports
         def dismiss_link_reports
-          domain = params[:domain].to_s.strip
-          return render(json: { error: 'domain is required' }, status: :bad_request) if domain.blank?
-
-          reports = LinkReport.pending.where(domain: domain)
-          count = reports.count
-          return render(json: { error: 'No pending reports' }, status: :unprocessable_entity) if count.zero?
-
-          now = Time.current
-          reports.update_all(status: 'dismissed', resolved_by_id: current_user.id, resolved_at: now, updated_at: now)
-
-          log_admin_action('dismiss_link_reports', LinkReport.find_by(domain: domain) || LinkReport.new)
-
-          render json: { message: "#{count} link reports dismissed", dismissed_count: count }
+          update_link_reports('dismissed')
         end
 
         # GET /api/v1/admin/link_previews/export_csv?type=domains|links|blacklist|reports|suspicious|broken
@@ -562,6 +522,40 @@ module Api
 
         private
 
+        def apply_date_filters(scope)
+          if params[:date_from].present?
+            if (dt = safe_parse_datetime(params[:date_from]))
+              scope = scope.where('post_media.created_at >= ?', dt)
+            elsif (date = safe_parse_date(params[:date_from]))
+              scope = scope.where('post_media.created_at >= ?', date.beginning_of_day)
+            end
+          end
+          if params[:date_to].present?
+            if (dt = safe_parse_datetime(params[:date_to]))
+              scope = scope.where('post_media.created_at <= ?', dt)
+            elsif (date = safe_parse_date(params[:date_to]))
+              scope = scope.where('post_media.created_at <= ?', date.end_of_day)
+            end
+          end
+          scope
+        end
+
+        def update_link_reports(new_status)
+          domain = params[:domain].to_s.strip
+          return render(json: { error: 'domain is required' }, status: :bad_request) if domain.blank?
+
+          reports = LinkReport.pending.where(domain: domain)
+          count = reports.count
+          return render(json: { error: 'No pending reports' }, status: :unprocessable_entity) if count.zero?
+
+          now = Time.current
+          reports.update_all(status: new_status, resolved_by_id: current_user.id, resolved_at: now, updated_at: now)
+
+          log_admin_action("#{new_status}_link_reports", LinkReport.find_by(domain: domain) || LinkReport.new)
+
+          render json: { message: "#{count} link reports #{new_status}", "#{new_status}_count": count }
+        end
+
         def domain_scope(domain)
           domain_term = ActiveRecord::Base.connection.quote(domain)
           PostMedium.links_with_removed.reorder('')
@@ -590,20 +584,7 @@ module Api
             )
           end
 
-          if params[:date_from].present?
-            if (dt = safe_parse_datetime(params[:date_from]))
-              scope = scope.where('post_media.created_at >= ?', dt)
-            elsif (date = safe_parse_date(params[:date_from]))
-              scope = scope.where('post_media.created_at >= ?', date.beginning_of_day)
-            end
-          end
-          if params[:date_to].present?
-            if (dt = safe_parse_datetime(params[:date_to]))
-              scope = scope.where('post_media.created_at <= ?', dt)
-            elsif (date = safe_parse_date(params[:date_to]))
-              scope = scope.where('post_media.created_at <= ?', date.end_of_day)
-            end
-          end
+          scope = apply_date_filters(scope)
 
           base = scope.select(
             'media_url AS url',
