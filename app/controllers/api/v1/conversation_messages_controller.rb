@@ -42,6 +42,9 @@ module Api
           # Görselleri ekle (max 4)
           if message_params[:image_urls].present?
             Array(message_params[:image_urls]).first(4).each_with_index do |url, index|
+              unless valid_upload_url?(url.to_s)
+                raise ActiveRecord::Rollback, "Invalid image URL"
+              end
               message.message_images.create!(image_url: url, position: index)
             end
           end

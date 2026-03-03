@@ -84,7 +84,7 @@ module Api
         restricted = (is_private && !is_own && !is_follower) || blocked_between
 
         response = {
-          user: serialize_user_full(@user),
+          user: serialize_user_full(@user, include_email: is_own),
           is_following: current_user&.following?(@user),
           follow_requested: current_user&.follow_requested?(@user),
           is_private: is_private,
@@ -139,14 +139,14 @@ module Api
 
         if @user.save
           # Create email verification token
-          token = UserToken.create_email_verification!(@user,
+          _record, _raw_token = UserToken.create_email_verification!(@user,
             ip_address: request.remote_ip,
             country: get_country_from_ip(request.remote_ip)
           )
 
           render json: {
             message: I18n.t('verification.user_created'),
-            user: serialize_user_full(@user)
+            user: serialize_user_full(@user, include_email: true)
           }, status: :created
         else
           render json: { errors: @user.errors.full_messages }, status: :unprocessable_entity
@@ -170,7 +170,7 @@ module Api
 
           @user.change_username!(new_username, ip_address: request.remote_ip)
           return render json: {
-            user: serialize_user_full(@user),
+            user: serialize_user_full(@user, include_email: true),
             profile: @user.profile,
             username_change_info: @user.username_change_info,
             message: "Username changed successfully"
@@ -179,7 +179,7 @@ module Api
 
         # Profil guncelleme
         if @user.profile.update(profile_params)
-          render json: { user: serialize_user_full(@user), profile: @user.profile, username_change_info: @user.username_change_info }
+          render json: { user: serialize_user_full(@user, include_email: true), profile: @user.profile, username_change_info: @user.username_change_info }
         else
           render json: { errors: @user.profile.errors.full_messages }, status: :unprocessable_entity
         end

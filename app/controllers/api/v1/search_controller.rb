@@ -31,11 +31,12 @@ module Api
         @users = @users.limit(5)
         @posts = @posts.recent.limit(10)
 
-        @categories = Category.where('name ILIKE ?', "%#{query}%")
+        escaped_query = ActiveRecord::Base.sanitize_sql_like(query)
+        @categories = Category.where('name ILIKE ?', "%#{escaped_query}%")
                              .order(posts_count: :desc)
                              .limit(5)
 
-        @hashtags = Hashtag.where('name ILIKE ?', "%#{query.downcase(:turkic)}%")
+        @hashtags = Hashtag.where('name ILIKE ?', "%#{escaped_query.downcase(:turkic)}%")
                            .order(posts_count: :desc)
                            .limit(5)
 
@@ -118,7 +119,8 @@ module Api
         @categories = Category.where('user_id IS NULL OR is_public = ?', true)
 
         if query.present?
-          @categories = @categories.where('name ILIKE ? OR description ILIKE ?', "%#{query}%", "%#{query}%")
+          escaped_q = ActiveRecord::Base.sanitize_sql_like(query)
+          @categories = @categories.where('name ILIKE ? OR description ILIKE ?', "%#{escaped_q}%", "%#{escaped_q}%")
         end
 
         case params[:type]
@@ -146,7 +148,8 @@ module Api
         @hashtags = Hashtag.all
 
         if query.present?
-          @hashtags = @hashtags.where('name ILIKE ?', "%#{query.downcase(:turkic)}%")
+          escaped_q = ActiveRecord::Base.sanitize_sql_like(query)
+          @hashtags = @hashtags.where('name ILIKE ?', "%#{escaped_q.downcase(:turkic)}%")
         end
 
         @hashtags = @hashtags.order(posts_count: :desc)

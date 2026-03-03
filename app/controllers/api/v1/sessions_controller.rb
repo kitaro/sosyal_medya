@@ -28,7 +28,8 @@ module Api
             cookies.signed[:user_id] = {
               value: @user.id,
               httponly: true,
-              same_site: :lax
+              same_site: :lax,
+              secure: Rails.env.production?
             }
 
             # Log the login
@@ -96,6 +97,10 @@ module Api
 
       # GET /api/v1/me
       def me
+        profile = current_user.profile
+        stat = current_user.stat
+        pref = current_user.preference
+
         render json: {
           user: {
             id: current_user.id,
@@ -104,9 +109,36 @@ module Api
             is_admin: current_user.is_admin,
             account_status: current_user.account_status,
             suspended_until: current_user.suspended_until,
-            profile: current_user.profile,
-            stats: current_user.stat,
-            preferences: current_user.preference,
+            profile: {
+              full_name: profile&.full_name,
+              bio: profile&.bio,
+              motto: profile&.motto,
+              avatar_url: profile&.avatar_url,
+              location: profile&.location,
+              website: profile&.website,
+              date_of_birth: profile&.date_of_birth,
+              gender: profile&.gender,
+              country: profile&.country,
+              phone_number: profile&.phone_number
+            },
+            stats: {
+              posts_count: stat&.posts_count || 0,
+              followers_count: stat&.followers_count || 0,
+              following_count: stat&.following_count || 0,
+              likes_received_count: stat&.likes_received_count || 0,
+              last_sign_in_at: stat&.last_sign_in_at,
+              last_activity_at: stat&.last_activity_at
+            },
+            preferences: {
+              theme: pref&.theme,
+              language: pref&.language,
+              private_account: pref&.private_account,
+              show_online_status: pref&.show_online_status,
+              dm_permission: pref&.dm_permission,
+              show_read_receipts: pref&.show_read_receipts,
+              show_typing_indicator: pref&.show_typing_indicator,
+              notification_preferences: pref&.notification_preferences
+            },
             username_change_info: current_user.username_change_info
           }
         }

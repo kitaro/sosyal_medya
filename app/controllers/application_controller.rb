@@ -85,6 +85,14 @@ class ApplicationController < ActionController::API
   # E-posta doğrulanmamış veya 3 günden yeni hesaplar DM atamaz.
   DM_ACCOUNT_AGE_DAYS = 3
 
+  # SECURITY: Only accept URLs from our own blob storage
+  def valid_upload_url?(url)
+    return false if url.blank?
+
+    blob_host = request.base_url
+    url.start_with?("#{blob_host}/rails/active_storage/")
+  end
+
   def can_send_dm?(user = current_user)
     return false unless user.email_verified?
     return false if user.created_at > DM_ACCOUNT_AGE_DAYS.days.ago

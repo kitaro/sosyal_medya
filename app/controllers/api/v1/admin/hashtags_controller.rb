@@ -7,7 +7,8 @@ module Api
           @hashtags = Hashtag.all
 
           if params[:search].present?
-            @hashtags = @hashtags.where('name ILIKE ?', "%#{params[:search]}%")
+            escaped = ActiveRecord::Base.sanitize_sql_like(params[:search])
+            @hashtags = @hashtags.where('name ILIKE ?', "%#{escaped}%")
           end
 
           @hashtags = case params[:sort_by]

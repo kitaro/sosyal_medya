@@ -3,6 +3,7 @@ module FeedQuery
 
   private
 
+  # SECURITY: visibility_condition must be a hardcoded SQL fragment, never user input
   def build_regular_posts_sql(user_id:, visibility_condition: "1=1")
     sanitize_feed_sql(<<~SQL, user_id.to_i)
       SELECT posts.id AS post_id, posts.created_at AS feed_time,

@@ -14,7 +14,10 @@ module Api
             @categories = @categories.user_created
           end
 
-          @categories = @categories.where('name ILIKE ?', "%#{params[:search]}%") if params[:search].present?
+          if params[:search].present?
+            escaped = ActiveRecord::Base.sanitize_sql_like(params[:search])
+            @categories = @categories.where('name ILIKE ?', "%#{escaped}%")
+          end
 
           @categories = @categories.page(params[:page]).per(20)
 

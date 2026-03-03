@@ -59,10 +59,16 @@ module Api
           get_country_from_ip(request.remote_ip)
         )
 
-        # Check for suspicious usage
+        # Check for suspicious usage — log and notify user
         if @token.different_country?
           Rails.logger.warn "Suspicious password reset: Token created in #{@token.created_country}, used in #{@token.used_country}"
 
+          NotificationService.notify(
+            recipient: @token.user,
+            actor: @token.user,
+            notifiable: @token.user,
+            type: 'content_warned'
+          )
         end
 
         # Update password

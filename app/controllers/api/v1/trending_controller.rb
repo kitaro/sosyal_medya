@@ -36,7 +36,7 @@ module Api
                     .includes(:user_profile, :user_stat)
                     .order('user_stats.followers_count DESC')
                     .page(params[:page])
-                    .per(params[:per] || 20)
+                    .per([[(params[:per] || 20).to_i, 1].max, 50].min)
 
         if current_user
           # Exclude current user, already-followed users, and blocked users

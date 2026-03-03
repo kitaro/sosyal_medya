@@ -50,16 +50,18 @@ class UserToken < ApplicationRecord
     Digest::SHA256.hexdigest(token)
   end
 
-  # Create email verification token for a user
+  # Create email verification token for a user (returns [record, raw_token])
   def self.create_email_verification!(user, ip_address:, country: nil)
-    create!(
+    raw_token = generate_token
+    record = create!(
       user: user,
-      token: generate_token,
+      token: hash_token(raw_token),
       token_type: 'email_verification',
       expires_at: 24.hours.from_now,
       created_ip_address: ip_address,
       created_country: country
     )
+    [record, raw_token]
   end
 
   # Create email change token (returns [record, raw_token])

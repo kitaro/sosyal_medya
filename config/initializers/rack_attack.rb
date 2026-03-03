@@ -30,9 +30,9 @@ Rack::Attack.throttle("register/ip", limit: 10, period: 1.hour) do |req|
 end
 
 # ------------------------------------------------
-# Email/username kontrol: 30 / dakika / IP
+# Email/username kontrol: 10 / dakika / IP
 # ------------------------------------------------
-Rack::Attack.throttle("check/ip", limit: 30, period: 1.minute) do |req|
+Rack::Attack.throttle("check/ip", limit: 10, period: 1.minute) do |req|
   req.ip if req.path.match?(%r{/api/v1/users/check_}) && req.get?
 end
 
@@ -105,6 +105,27 @@ end
 # ------------------------------------------------
 Rack::Attack.throttle("messages/ip", limit: 30, period: 1.minute) do |req|
   req.ip if req.path.match?(%r{/api/v1/conversations/\d+/messages}) && req.post?
+end
+
+# ------------------------------------------------
+# Dosya yükleme: 20 / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("uploads/ip", limit: 20, period: 1.minute) do |req|
+  req.ip if req.path == "/api/v1/uploads/images" && req.post?
+end
+
+# ------------------------------------------------
+# İçerik/kullanıcı raporu: 10 / dakika / IP
+# ------------------------------------------------
+Rack::Attack.throttle("reports/ip", limit: 10, period: 1.minute) do |req|
+  req.ip if req.path.match?(%r{/api/v1/(reports|link_reports)}) && req.post?
+end
+
+# ------------------------------------------------
+# Email doğrulama: 10 / saat / IP
+# ------------------------------------------------
+Rack::Attack.throttle("verify_email/ip", limit: 10, period: 1.hour) do |req|
+  req.ip if req.path == "/api/v1/verify_email" && req.post?
 end
 
 # ------------------------------------------------

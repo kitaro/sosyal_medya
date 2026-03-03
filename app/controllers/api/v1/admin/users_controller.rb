@@ -18,7 +18,10 @@ module Api
           if params[:verified].present? && %w[true false].include?(params[:verified])
             @users = @users.where(email_verified: params[:verified])
           end
-          @users = @users.where('username ILIKE ? OR email ILIKE ?', "%#{params[:search]}%", "%#{params[:search]}%") if params[:search].present?
+          if params[:search].present?
+            escaped = ActiveRecord::Base.sanitize_sql_like(params[:search])
+            @users = @users.where('username ILIKE ? OR email ILIKE ?', "%#{escaped}%", "%#{escaped}%")
+          end
           if params[:date_from].present? && (date = safe_parse_date(params[:date_from]))
             @users = @users.where('users.created_at >= ?', date.beginning_of_day)
           end
@@ -102,7 +105,10 @@ module Api
           if params[:visibility].present? && %w[public followers private].include?(params[:visibility])
             @posts = @posts.where(visibility: params[:visibility])
           end
-          @posts = @posts.where('content ILIKE ?', "%#{params[:search]}%") if params[:search].present?
+          if params[:search].present?
+            escaped = ActiveRecord::Base.sanitize_sql_like(params[:search])
+            @posts = @posts.where('content ILIKE ?', "%#{escaped}%")
+          end
           if params[:category_id].present?
             cat_id = params[:category_id]
             @posts = @posts.where(
@@ -335,6 +341,9 @@ module Api
 
         # PATCH /api/v1/admin/users/:id
         def update
+          if @user.is_admin? && @user.id != current_user.id
+            return render json: { error: 'Cannot modify other admin accounts' }, status: :forbidden
+          end
 
           if @user.update(admin_user_params)
             log_admin_action('update_user', @user)

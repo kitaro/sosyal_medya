@@ -23,27 +23,21 @@ module Api
           return
         end
 
-        # Check for suspicious usage
+        # Mark token as used
         @token.mark_as_used!(
           request.remote_ip,
           get_country_from_ip(request.remote_ip)
         )
 
+        # Log suspicious activity but verify anyway
         if @token.different_country?
-          # Log suspicious activity
           Rails.logger.warn "Suspicious email verification: Token created in #{@token.created_country}, used in #{@token.used_country}"
-
-          render json: {
-            warning: I18n.t('verification.suspicious'),
-            verified: true
-          }
-          return
         end
 
         # Verify email
         @token.user.update!(email_verified: true)
 
-        render json: {
+        response = {
           message: I18n.t('verification.success'),
           user: {
             id: @token.user.id,
@@ -51,6 +45,9 @@ module Api
             email_verified: true
           }
         }
+        response[:warning] = I18n.t('verification.suspicious') if @token.different_country?
+
+        render json: response
       end
 
       # POST /api/v1/resend_verification
@@ -86,10 +83,14 @@ module Api
           .order(created_at: :desc)
           .first
 
-        token = existing_token || UserToken.create_email_verification!(@user,
-          ip_address: request.remote_ip,
-          country: get_country_from_ip(request.remote_ip)
-        )
+        if existing_token
+          token = existing_token
+        else
+          token, _raw_token = UserToken.create_email_verification!(@user,
+            ip_address: request.remote_ip,
+            country: get_country_from_ip(request.remote_ip)
+          )
+        end
 
         # Cooldown takibi: updated_at'i şimdiye güncelle
         token.touch

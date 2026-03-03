@@ -24,13 +24,13 @@ module UserSerializer
     }
   end
 
-  # Full profile: {id, username, email, full_name, bio, motto, avatar_url, created_at, is_online, last_seen_at}
-  def serialize_user_full(user)
+  # Full profile: {id, username, full_name, bio, motto, avatar_url, created_at, is_online, last_seen_at}
+  # Email only included when include_email: true (own profile / admin)
+  def serialize_user_full(user, include_email: false)
     show_online = user.preference.show_online_status
-    {
+    data = {
       id: user.id,
       username: user.username,
-      email: user.email,
       full_name: user.profile.full_name,
       bio: user.profile.bio,
       motto: user.profile.motto,
@@ -39,5 +39,7 @@ module UserSerializer
       is_online: show_online ? user.last_seen_at.present? && user.last_seen_at > 5.minutes.ago : false,
       last_seen_at: show_online ? user.last_seen_at : nil
     }
+    data[:email] = user.email if include_email
+    data
   end
 end

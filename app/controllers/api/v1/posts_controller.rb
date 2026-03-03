@@ -3,6 +3,7 @@ module Api
     class PostsController < ApplicationController
       include FeedQuery
       skip_before_action :authenticate_user!, only: [ :index, :show ]
+      after_action :verify_authorized, except: [ :index, :show, :pin, :unpin ]
 
       # GET /api/v1/posts (Feed)
       def index
@@ -87,6 +88,8 @@ module Api
 
       # POST /api/v1/posts
       def create
+        authorize Post
+
         # Senkron yerel filtre kontrolü — küfür/nefret söylemi varsa hemen reddet
         local_check = ContentModerationService.quick_check(params.dig(:post, :content))
         if local_check.flagged?
@@ -101,7 +104,11 @@ module Api
           # Handle images (max 4)
           if params[:images].present?
             Array(params[:images]).first(4).each_with_index do |image, index|
-              @post.post_images.create!(image_url: image[:url], position: image[:position] || index)
+              url = image[:url].to_s
+              unless valid_upload_url?(url)
+                raise ActiveRecord::Rollback, "Invalid image URL"
+              end
+              @post.post_images.create!(image_url: url, position: image[:position] || index)
             end
           end
 
