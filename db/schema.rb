@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_03_072637) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_03_082747) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -223,6 +223,24 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_072637) do
     t.string "url", null: false
     t.index ["healthy", "last_checked_at"], name: "index_link_health_checks_on_healthy_and_last_checked_at"
     t.index ["url"], name: "index_link_health_checks_on_url", unique: true
+  end
+
+  create_table "link_reports", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.string "domain", null: false
+    t.string "reason", null: false
+    t.bigint "reporter_id", null: false
+    t.datetime "resolved_at"
+    t.bigint "resolved_by_id"
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.string "url", null: false
+    t.index ["domain"], name: "index_link_reports_on_domain"
+    t.index ["reporter_id", "url"], name: "idx_link_reports_unique_user_url", unique: true
+    t.index ["reporter_id"], name: "index_link_reports_on_reporter_id"
+    t.index ["resolved_by_id"], name: "index_link_reports_on_resolved_by_id"
+    t.index ["status"], name: "index_link_reports_on_status"
   end
 
   create_table "message_images", force: :cascade do |t|
@@ -579,6 +597,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_072637) do
   add_foreign_key "followships", "users", column: "follower_id"
   add_foreign_key "likes", "posts"
   add_foreign_key "likes", "users"
+  add_foreign_key "link_reports", "users", column: "reporter_id"
+  add_foreign_key "link_reports", "users", column: "resolved_by_id"
   add_foreign_key "message_images", "messages"
   add_foreign_key "message_reactions", "messages"
   add_foreign_key "message_reactions", "users"

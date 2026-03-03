@@ -38,6 +38,7 @@ class User < ApplicationRecord
   has_many :notifications_sent, class_name: 'Notification', foreign_key: 'actor_id', dependent: :destroy
   has_many :reports, as: :reportable, dependent: :destroy
   has_many :submitted_reports, class_name: 'Report', foreign_key: 'reporter_id', dependent: :destroy
+  has_many :link_reports, foreign_key: :reporter_id, dependent: :destroy
   has_many :warnings, class_name: 'UserWarning', dependent: :destroy
 
   # Validations

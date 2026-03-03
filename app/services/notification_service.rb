@@ -13,10 +13,12 @@ class NotificationService
     'new_message'     => "%{actor} sent you a message",
     'content_moderated' => "Your post was removed for violating community guidelines",
     'content_warned'    => "You received a warning for violating community guidelines",
-    'account_suspended' => "Your account has been suspended due to repeated violations"
+    'account_suspended' => "Your account has been suspended due to repeated violations",
+    'domain_report_threshold' => "A domain has been reported by multiple users",
+    'link_auto_removed'       => "A link has been automatically removed due to user reports"
   }.freeze
 
-  ADMIN_TYPES = %w[content_warned account_suspended content_moderated].freeze
+  ADMIN_TYPES = %w[content_warned account_suspended content_moderated domain_report_threshold link_auto_removed].freeze
 
   def self.notify(recipient:, actor:, notifiable:, type:)
     unless ADMIN_TYPES.include?(type)

@@ -185,6 +185,13 @@ Rails.application.routes.draw do
       # 🔹 Link Click Tracking
       resources :link_clicks, only: [:create]
 
+      # 🔹 Link Reports (user-facing)
+      resources :link_reports, only: [:create] do
+        collection do
+          get 'check'
+        end
+      end
+
       # Admin Routes (with authentication middleware)
       namespace :admin do
         resources :users do
@@ -248,6 +255,9 @@ Rails.application.routes.draw do
             delete 'remove_blacklist'
             get 'broken_links'
             get 'suspicious_links'
+            get 'link_reports'
+            post 'resolve_link_reports'
+            post 'dismiss_link_reports'
             get '/', action: :index
           end
         end

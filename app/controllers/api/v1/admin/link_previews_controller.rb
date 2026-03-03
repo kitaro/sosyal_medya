@@ -32,6 +32,7 @@ module Api
           blacklisted_count = BlacklistedDomain.count
           broken_links_count = LinkHealthCheck.broken.count
           suspicious_count = links.where(flagged_suspicious: true).count
+          reported_domains_count = LinkReport.pending.select(:domain).distinct.count
 
           render json: {
             total: total,
@@ -42,6 +43,7 @@ module Api
             blacklisted_count: blacklisted_count,
             broken_links_count: broken_links_count,
             suspicious_count: suspicious_count,
+            reported_domains_count: reported_domains_count,
             top_domain: top ? { domain: top.domain, posts_count: top.cnt } : nil,
             top_link: top_link ? { url: top_link.url, title: top_link.title, share_count: top_link.cnt } : nil
           }
@@ -446,6 +448,86 @@ module Api
               total_count: total_count
             }
           }
+        end
+
+        # GET /api/v1/admin/link_previews/link_reports
+        def link_reports
+          base = LinkReport.all
+          base = base.where(status: params[:status]) if params[:status].present? && LinkReport::STATUSES.include?(params[:status])
+
+          if params[:search].present?
+            search_term = "%#{ActiveRecord::Base.sanitize_sql_like(params[:search])}%"
+            base = base.where('domain ILIKE ?', search_term)
+          end
+
+          grouped = base.group(:domain)
+            .select(
+              'domain',
+              'COUNT(*) AS reports_count',
+              "COUNT(*) FILTER (WHERE status = 'pending') AS pending_count",
+              'COUNT(DISTINCT reporter_id) AS unique_reporters',
+              'MAX(created_at) AS last_reported_at',
+              "array_agg(DISTINCT reason) AS reasons_arr"
+            )
+            .order(Arel.sql("COUNT(*) FILTER (WHERE status = 'pending') DESC, COUNT(DISTINCT reporter_id) DESC"))
+
+          page = [params[:page].to_i, 1].max
+          per_page = 20
+          count_sql = "SELECT COUNT(*) FROM (#{base.select('DISTINCT domain').to_sql}) AS subquery"
+          total_count = ActiveRecord::Base.connection.select_value(count_sql).to_i
+          total_pages = (total_count.to_f / per_page).ceil
+          items = grouped.offset((page - 1) * per_page).limit(per_page)
+
+          blacklisted_set = BlacklistedDomain.pluck(:domain).to_set
+
+          render json: {
+            domains: items.map { |item|
+              {
+                domain: item.domain,
+                reports_count: item.reports_count,
+                pending_count: item.pending_count,
+                unique_reporters: item.unique_reporters,
+                last_reported_at: item.last_reported_at,
+                reasons: item.reasons_arr,
+                is_blacklisted: blacklisted_set.include?(item.domain)
+              }
+            },
+            meta: { current_page: page, total_pages: total_pages, total_count: total_count }
+          }
+        end
+
+        # POST /api/v1/admin/link_previews/resolve_link_reports
+        def resolve_link_reports
+          domain = params[:domain].to_s.strip
+          return render(json: { error: 'domain is required' }, status: :bad_request) if domain.blank?
+
+          reports = LinkReport.pending.where(domain: domain)
+          count = reports.count
+          return render(json: { error: 'No pending reports' }, status: :unprocessable_entity) if count.zero?
+
+          now = Time.current
+          reports.update_all(status: 'resolved', resolved_by_id: current_user.id, resolved_at: now, updated_at: now)
+
+          log_admin_action('resolve_link_reports', LinkReport.find_by(domain: domain) || LinkReport.new)
+
+          render json: { message: "#{count} link reports resolved", resolved_count: count }
+        end
+
+        # POST /api/v1/admin/link_previews/dismiss_link_reports
+        def dismiss_link_reports
+          domain = params[:domain].to_s.strip
+          return render(json: { error: 'domain is required' }, status: :bad_request) if domain.blank?
+
+          reports = LinkReport.pending.where(domain: domain)
+          count = reports.count
+          return render(json: { error: 'No pending reports' }, status: :unprocessable_entity) if count.zero?
+
+          now = Time.current
+          reports.update_all(status: 'dismissed', resolved_by_id: current_user.id, resolved_at: now, updated_at: now)
+
+          log_admin_action('dismiss_link_reports', LinkReport.find_by(domain: domain) || LinkReport.new)
+
+          render json: { message: "#{count} link reports dismissed", dismissed_count: count }
         end
 
         private
