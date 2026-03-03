@@ -37,7 +37,8 @@ app/
 │   ├── conversation_channel.rb
 │   └── user_notification_channel.rb
 ├── controllers/
-│   └── api/v1/        # 26 controller
+│   ├── concerns/      # 3 concern (feed_query, geo_locatable, privacy_checkable)
+│   └── api/v1/        # 28 controller
 │       ├── sessions_controller.rb
 │       ├── users_controller.rb
 │       ├── posts_controller.rb
@@ -58,22 +59,49 @@ app/
 │       ├── reports_controller.rb
 │       ├── blocks_controller.rb
 │       ├── hashtags_controller.rb
-│       └── admin/     # 7 admin controller
+│       ├── account_controller.rb
+│       ├── feed_controller.rb
+│       ├── link_clicks_controller.rb
+│       ├── link_reports_controller.rb
+│       ├── passwords_controller.rb
+│       ├── post_events_controller.rb
+│       ├── user_stats_controller.rb
+│       ├── verifications_controller.rb
+│       └── admin/     # 9 admin controller
 │           ├── base_controller.rb
 │           ├── dashboard_controller.rb
 │           ├── users_controller.rb
 │           ├── posts_controller.rb
 │           ├── categories_controller.rb
 │           ├── reports_controller.rb
-│           └── action_logs_controller.rb
-├── models/            # 33 model
+│           ├── action_logs_controller.rb
+│           ├── hashtags_controller.rb
+│           └── link_previews_controller.rb
+├── models/            # 36 model (+ 1 concern)
 ├── policies/          # 6 Pundit policy
-├── serializers/       # 6 serializer modülü
-├── services/          # Service nesneleri
-└── jobs/              # Arka plan işleri
+├── serializers/       # 7 serializer modülü
+├── services/          # 10 service
+│   ├── block_service.rb
+│   ├── content_moderation_service.rb
+│   ├── follow_service.rb
+│   ├── hashtag_service.rb
+│   ├── notification_service.rb
+│   ├── link_preview_service.rb
+│   ├── suspicious_domain_detector.rb
+│   ├── link_report_threshold_checker.rb
+│   ├── health_based_flag_service.rb
+│   └── feed/post_interleaver.rb
+└── jobs/              # 8 job
+    ├── broadcast_dm_permission_job.rb
+    ├── fetch_link_preview_job.rb
+    ├── link_health_check_job.rb
+    ├── moderation_job.rb
+    ├── notify_job.rb
+    ├── notify_mentions_job.rb
+    └── notify_reposters_job.rb
 ```
 
-### 2.2 Endpoint Envanteri (83+)
+### 2.2 Endpoint Envanteri (95+)
 
 #### Kimlik Doğrulama ve Hesap (10 endpoint)
 | Metot | Yol | İşlev |
@@ -185,6 +213,21 @@ app/
 | POST | /notifications/read_all | Tümünü okundu işaretle |
 | GET | /notifications/unread_count | Okunmamış sayısı |
 
+#### Feed (3 endpoint)
+| Metot | Yol | İşlev |
+|-------|-----|-------|
+| GET | /feed | Takip edilen kullanıcıların postları (paginated) |
+| GET | /feed/following | Sadece takip edilen (filtre) |
+| GET | /feed/discover | Keşfet — engagement score sıralaması, interleaver |
+
+#### Link Güvenliği — Kullanıcı Tarafı (2 endpoint)
+| Metot | Yol | İşlev |
+|-------|-----|-------|
+| POST | /link_clicks | Link tıklama kaydı (url, post_id) |
+| POST | /link_reports | Şüpheli link raporu (url, reason) — eşik aşılırsa otomatik bayrak |
+
+> Link güvenliği sistemi hakkında detaylı bilgi: [docs/link-safety-system.md](link-safety-system.md)
+
 ### 2.3 Veritabanı Şeması
 
 #### Kullanıcı Alanı (7 tablo)
@@ -227,7 +270,9 @@ app/
 - `primary_category_id`, counter cache'ler
 
 **post_images**: Görsel ekler (max 4/post)
-**post_media**: Genel medya (video, ses vb. için hazır)
+**post_media**: Link preview medyası
+- `media_url`, `media_type` (link), `title`, `description`, `thumbnail_url`
+- `removed_at` (soft delete), `flagged_suspicious`, `suspicious_reason`
 **post_categories**: Çoklu kategori ilişkisi
 **post_events**: Analitik event'ler (view, read, impression, scroll_past)
 **post_hashtags**: Post-hashtag ilişkileri
@@ -254,6 +299,24 @@ app/
 **messages**: Mesajlar (`message_type`: text/image/system, `deleted_at` soft delete)
 **message_images**: Mesaj görselleri (max 4/mesaj)
 **message_reactions**: Emoji reaksiyonlar (unique: message + user + emoji)
+
+#### Link Güvenliği Alanı (4 tablo)
+
+**link_clicks**: Link tıklama kayıtları
+- `url`, `post_id`, `user_id`, `created_at`
+
+**link_health_checks**: URL sağlık kontrolü sonuçları
+- `url` (unique), `status_code`, `healthy`, `error_message`
+- `redirect_count`, `check_count`, `last_checked_at`
+
+**link_reports**: Kullanıcı link raporları
+- `url`, `domain`, `user_id`, `reason`, `status` (pending/resolved/dismissed)
+- `resolved_by_id`, `resolved_at`
+
+**blacklisted_domains**: Kara listedeki domain'ler
+- `domain` (unique), `reason`, `added_by_id`
+
+> Detay: [docs/link-safety-system.md](link-safety-system.md) — 4 katmanlı güvenlik sistemi, servisler, job'lar, eşik değerleri
 
 #### Moderasyon Alanı (4 tablo)
 
@@ -403,6 +466,13 @@ HTTP İsteği
 
 **Rapor Nedenleri:** spam, sexual, hate_speech, harassment, violence, misinformation, other
 
+**Link Güvenliği Moderasyonu:**
+- 4 katmanlı güvenlik sistemi: heuristik analiz → domain kara listesi → kullanıcı raporları → pasif sağlık tespiti
+- Şüpheli domain pattern algılama (`SuspiciousDomainDetector`), kara liste yönetimi
+- Kullanıcı link raporları → eşik aşılırsa otomatik bayraklama (`LinkReportThresholdChecker`)
+- URL sağlık kontrolü → kırık domain'ler otomatik bayraklanır (`HealthBasedFlagService`)
+- Detay: [docs/link-safety-system.md](link-safety-system.md)
+
 **Admin Bildirim Sistemi:**
 - `ADMIN_TYPES` (content_warned, account_suspended, content_moderated) blok/self kontrolünden muaf
 - Admin uyarısı verdiğinde kullanıcıya otomatik bildirim
@@ -410,9 +480,9 @@ HTTP İsteği
 
 ### 2.8 Yönetim Paneli (Admin)
 
-7 admin controller, tam kapsamlı yönetim paneli.
+9 admin controller, tam kapsamlı yönetim paneli.
 
-**Admin Endpoint'leri:**
+**Admin Endpoint'leri — Genel:**
 | Metot | Yol | İşlev |
 |-------|-----|-------|
 | GET | /admin/dashboard | İstatistikler (kullanıcı, post, yorum, beğeni, kategori) |
@@ -421,11 +491,41 @@ HTTP İsteği
 | POST | /admin/users/:id/suspend | Hesap askıya alma (süreli/kalıcı) |
 | POST | /admin/users/:id/activate | Hesabı aktifleştirme |
 | DELETE | /admin/users/:id/delete_account | Hesap soft-delete |
+| GET | /admin/posts | Post listesi (arama, filtreleme) |
+| GET | /admin/posts/:id | Post detayı |
+| DELETE | /admin/posts/:id/bulk_remove | Toplu post kaldırma |
+| GET | /admin/categories | Kategori yönetimi |
+| GET | /admin/hashtags | Hashtag listesi |
+| DELETE | /admin/hashtags/:id | Hashtag sil |
+| DELETE | /admin/hashtags/bulk_delete | Toplu hashtag sil |
 | GET | /admin/reports | Rapor listesi (tür/durum filtresi) |
 | GET | /admin/reports/:type/:id | Rapor detayı (tüm şikayetler) |
 | POST | /admin/reports/:type/:id/resolve | Rapor çözme + uyarı verme |
 | POST | /admin/reports/:type/:id/dismiss | Rapor reddetme |
 | GET | /admin/action_logs | Yönetici eylem denetim kaydı |
+
+**Admin Endpoint'leri — Link Güvenliği (17 endpoint):**
+| Metot | Yol | İşlev |
+|-------|-----|-------|
+| GET | /admin/link_previews | Link listesi (durum/domain/tarih filtreli, paginated) |
+| GET | /admin/link_previews/stats | Genel istatistikler (toplam, şüpheli, kırık, tıklama) |
+| GET | /admin/link_previews/domain_stats | Domain bazlı istatistik |
+| GET | /admin/link_previews/link_reports | Link rapor listesi |
+| GET | /admin/link_previews/all_links | Tüm linkler (gruplu, CSV export) |
+| GET | /admin/link_previews/suspicious | Şüpheli linkler |
+| GET | /admin/link_previews/broken | Kırık linkler |
+| POST | /admin/link_previews/remove_link | Link kaldır (soft delete) |
+| POST | /admin/link_previews/bulk_remove | Toplu link kaldır |
+| POST | /admin/link_previews/restore_link | Kaldırılan linki geri al |
+| POST | /admin/link_previews/resolve_reports | Raporları çöz |
+| POST | /admin/link_previews/dismiss_reports | Raporları reddet |
+| GET | /admin/link_previews/blacklist | Kara liste |
+| POST | /admin/link_previews/blacklist | Domain ekle |
+| DELETE | /admin/link_previews/blacklist | Domain kaldır |
+| POST | /admin/link_previews/check_health | URL sağlık kontrolü tetikle |
+| GET | /admin/link_previews/export_csv | CSV dışa aktarım (6 tür) |
+
+> Detaylı API referansı: [docs/link-safety-system.md](link-safety-system.md)
 
 **Mesajlaşma Moderasyonu:**
 
@@ -468,12 +568,18 @@ Admin: POST /admin/reports/Conversation/123/resolve
 | Race condition (rate limit) | Atomic `Rails.cache.increment` (okuma-yazma yarışı yok) |
 | Admin arama | Trigram GIN indeksleri (ILIKE optimizasyonu) |
 | Okunmamış sayı | Cache invalidation pattern (`invalidate_unread_notifications_cache!`) |
+| Link preview sorguları | `pluck` yerine AR subquery (`where(url: scope.select(:media_url))`) |
+| Domain filtresi (SQL) | `DOMAIN_EXPR` — `regexp_replace` ile SQL'de domain çıkarma (Ruby'ye çekmeden) |
+| Link rapor eşiği | `LinkReportThresholdChecker` — rapor sayısı eşik aşarsa otomatik bayrak |
+| Sağlık kontrolü | `LinkHealthCheckJob` — her URL için async sağlık kontrolü, redirect sayma |
 
 ---
 
 ## 3. Frontend Mimarisi
 
-### 3.1 Sayfa Yapısı (17 Dosya, 10 Dizin)
+### 3.1 Sayfa Yapısı
+
+#### Kullanıcı Sayfaları (17 dosya)
 
 | Sayfa | Yol | Özellikler |
 |-------|-----|------------|
@@ -490,6 +596,30 @@ Admin: POST /admin/reports/Conversation/123/resolve
 | Konuşma | `/messages/:conversationId` | Mesaj thread'i, görsel, reaksiyon, istek barı |
 | Bildirimler | `/notifications` | 13 türde bildirim |
 | Giriş/Kayıt | `/login`, `/register` | Doğrulama akışı |
+| Landing | `/landing` | Uygulama tanıtım sayfası |
+
+#### Admin Sayfaları (18 dosya)
+
+| Sayfa | Yol | Özellikler |
+|-------|-----|------------|
+| Dashboard | `/admin` | Genel istatistikler |
+| Users | `/admin/users` | Kullanıcı yönetimi (arama, filtre, sıralama) |
+| UserDetail | `/admin/users/:id` | Kullanıcı detayı (profil, postlar, raporlar) |
+| Posts | `/admin/posts` | Post yönetimi |
+| PostDetail | `/admin/posts/:id` | Post detayı |
+| Categories | `/admin/categories` | Kategori yönetimi |
+| Hashtags | `/admin/hashtags` | Hashtag yönetimi (toplu silme) |
+| Reports | `/admin/reports` | Rapor listesi (tür/durum filtresi) |
+| ReportDetail | `/admin/reports/:type/:id` | Rapor detayı + çözüm/red |
+| LinkPreviews | `/admin/link-previews` | Link güvenliği ana sayfa (istatistikler) |
+| LinkPreviewAllLinks | `/admin/link-previews/all` | Tüm linkler (gruplu, CSV export) |
+| LinkPreviewDomain | `/admin/link-previews/domain/:domain` | Domain bazlı detay |
+| LinkReports | `/admin/link-previews/reports` | Link raporları |
+| SuspiciousLinks | `/admin/link-previews/suspicious` | Şüpheli linkler (toplu kaldırma) |
+| BrokenLinks | `/admin/link-previews/broken` | Kırık linkler |
+| LinkPreviewBlacklist | `/admin/link-previews/blacklist` | Domain kara listesi |
+| ActionLogs | `/admin/action-logs` | Yönetici eylem denetim kaydı |
+| Notes | `/admin/notes` | Admin notları |
 
 ### 3.2 Context Mimarisi
 
@@ -517,7 +647,7 @@ Admin: POST /admin/reports/Conversation/123/resolve
 - WebSocket: `new_dm` → unread++, `new_dm_request` → requestCount++
 - Visibility-aware polling (5 dk drift correction, sadece aktif sekmede)
 
-### 3.3 Hook'lar (15 Custom Hook)
+### 3.3 Hook'lar (16 Custom Hook)
 
 | Hook | İşlev |
 |------|-------|
@@ -536,16 +666,27 @@ Admin: POST /admin/reports/Conversation/123/resolve
 | `useDebouncedValue` | Debounce pattern |
 | `useFocusTrap` | Modal focus trap + önceki focus geri yükleme |
 | `useModalBehavior` | Escape tuşu, body overflow, focus yönetimi |
+| `useViewTracker` | Post görüntüleme/okuma takibi (Intersection Observer) |
 
-### 3.4 Bileşenler (36+ Bileşen, 5 Dizin)
+### 3.4 Bileşenler (58+ Bileşen)
+
+**Kullanıcı Bileşenleri (38):**
 
 | Dizin | Bileşen Sayısı | Örnekler |
 |-------|----------------|----------|
-| Common | 16 | Avatar, Button, Modal, Spinner, ReportModal, ConfirmDialog |
-| Layout | 6 | Header, Sidebar, BottomNav, RightPanel |
-| Messages | 5 | MessageBubble, MessageRequestBar, GroupInfoModal, EmojiPicker |
-| Post | 7 | PostCard, CreatePostModal, PostMenu, ImageGallery |
-| Profile | 2 | ProfileHeader, ProfileTabs |
+| Common | 16 | Avatar, Button, Modal, Spinner, ReportModal, ConfirmDialog, Lightbox, MentionTextarea |
+| Layout | 6 | Layout, MobileHeader, MobileNav, Navbar, RightPanel, Sidebar |
+| Messages | 5 | MessageBubble, MessageRequestBar, GroupInfoModal, EmojiPicker, NewConversationModal |
+| Post | 9 | PostCard, CreatePostModal, PostMenu, ImageGrid, ImagePicker, PostActions, LinkPreviewCard, LinkReportModal, CommentSection |
+| Profile | 2 | CategoryModal, ProfileEditModal |
+
+**Admin Bileşenleri (20):**
+
+| Dizin | Bileşen Sayısı | Örnekler |
+|-------|----------------|----------|
+| Genel | 8 | AdminLayout, AdminSidebar, AdminTable, AdminUsersTable, AdminPostsTable, AdminBadge, AdminPagination, AdminStatCard |
+| Link Preview | 3 | LinkPreviewCard, LinkPreviewFilters, EngagementScore |
+| Link Stat Kartları | 13 | TotalLinksCard, UniqueDomainsCard, SuspiciousLinksCard, BrokenLinksCard, BlacklistedCard, TotalClicksCard, TopDomainCard, TopLinkCard, RecentLinksCard, RemovedLinksCard, ReportedDomainsCard, DomainTotalPostsCard, DomainUniqueLinksCard |
 
 ### 3.5 Öne Çıkan Teknik Kararlar
 
@@ -701,15 +842,18 @@ render json: { error: 'rate_limited' }, status: 429 if count > MAX_MESSAGES_PER_
 
 | Metrik | Backend | Frontend |
 |--------|---------|----------|
-| Modeller / Bileşenler | 33 model | 36+ bileşen |
-| Controller / Sayfa | 26 controller + 7 admin | 17 sayfa dosyası |
-| Endpoint | 80+ | 70+ API çağrısı |
-| Serializer | 6 modül | — |
+| Modeller / Bileşenler | 36 model | 58+ bileşen |
+| Controller / Sayfa | 28 controller + 9 admin | 17 kullanıcı + 18 admin sayfa |
+| Endpoint | 95+ | 80+ API çağrısı |
+| Service | 10 service | — |
+| Job | 7 job (+1 base) | — |
+| Serializer | 7 modül | — |
 | Policy | 6 Pundit policy | — |
 | Context | — | 5 context |
-| Hook | — | 15 custom hook |
-| Çeviri anahtarı | 5 dil | 465+ anahtar/dil |
-| Veritabanı tablosu | 30+ | — |
+| Hook | — | 16 custom hook |
+| Çeviri anahtarı | 5 dil | 500+ anahtar/dil |
+| Veritabanı tablosu | 34+ | — |
+| Migration | 66 | — |
 
 ---
 
@@ -736,6 +880,20 @@ npm run dev  # localhost:5173
 - Ruby 3.3+, Rails 8.1
 - Node.js 20+, npm 10+
 - PostgreSQL 16+
+
+---
+
+## 8. Doküman Dizini
+
+| Dosya | İçerik |
+|-------|--------|
+| [technical-overview.md](technical-overview.md) | Genel mimari, endpoint envanteri, veritabanı şeması, frontend yapısı |
+| [link-safety-system.md](link-safety-system.md) | 4 katmanlı link güvenliği: modeller, servisler, job'lar, admin API, frontend |
+| [services-and-jobs.md](services-and-jobs.md) | Tüm servisler ve arka plan işleri: API, sabitler, akışlar |
+| [about.md](about.md) | Proje tanıtımı |
+| [infrastructure-budget.md](infrastructure-budget.md) | Altyapı maliyet analizi |
+| [marketing-projection.md](marketing-projection.md) | Pazarlama projeksiyonu |
+| [pitch-deck.md](pitch-deck.md) | Yatırımcı sunum notları |
 
 ---
 

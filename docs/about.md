@@ -52,6 +52,10 @@ Arayüz koyu ve açık tema arasında geçiş yapabilir veya cihaz ayarına otom
 
 Platform yöneticileri kullanıcı hesaplarını yönetebilir (askıya alma, etkinleştirme, silme), içerik moderasyonu yapabilir ve platform genelindeki istatistikleri görüntüleyebilir. Kullanıcı büyümesi, etkileşim oranları ve içerik dağılımı gibi metrikler dashboard üzerinden takip edilir.
 
+### Link Güvenliği
+
+Paylaşımlardaki harici bağlantılar çok katmanlı bir güvenlik sistemiyle korunur. Şüpheli domain kalıpları otomatik algılanır, kullanıcılar riskli linkleri raporlayabilir, URL sağlık kontrolleri arka planda çalışır ve kara liste yönetimi admin panelinden yapılır.
+
 ---
 
 ## Teknik Altyapı (Özet)
@@ -67,7 +71,7 @@ Platform yöneticileri kullanıcı hesaplarını yönetebilir (askıya alma, etk
 | Yetkilendirme | Pundit (policy tabanlı) |
 | Çoklu dil | i18next (frontend), Rails I18n + JSONB (backend) |
 
-Sunucu tarafında 23 veritabanı tablosu, 60'ın üzerinde API endpoint'i ve 15 controller bulunur. Arayüz tarafında 12 sayfa, 24'ten fazla bileşen ve 5 durum yönetimi katmanı (Context) yer alır.
+Sunucu tarafında 34+ veritabanı tablosu, 95+ API endpoint'i, 28 kullanıcı controller'ı ve 9 admin controller'ı bulunur. Arayüz tarafında 17 kullanıcı sayfası, 18 admin sayfası, 58+ bileşen ve 5 durum yönetimi katmanı (Context) yer alır.
 
 ---
 
