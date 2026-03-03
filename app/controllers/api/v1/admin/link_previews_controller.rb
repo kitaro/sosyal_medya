@@ -530,6 +530,35 @@ module Api
           render json: { message: "#{count} link reports dismissed", dismissed_count: count }
         end
 
+        # GET /api/v1/admin/link_previews/export_csv?type=domains|links|blacklist|reports|suspicious|broken
+        def export_csv
+          require 'csv'
+
+          type = params[:type].to_s
+          csv_data, filename = case type
+                               when 'links'     then export_links_csv
+                               when 'blacklist'  then export_blacklist_csv
+                               when 'reports'    then export_reports_csv
+                               when 'suspicious' then export_suspicious_csv
+                               when 'broken'     then export_broken_csv
+                               else export_domains_csv
+                               end
+
+          AdminActionLog.create(
+            admin_user: current_user,
+            action: 'export_csv',
+            target_type: 'LinkPreview',
+            target_id: 0,
+            target_label: "export #{type.presence || 'domains'}",
+            ip_address: request.remote_ip
+          )
+
+          send_data "\xEF\xBB\xBF" + csv_data,
+                    filename: "#{filename}_#{Date.current.iso8601}.csv",
+                    type: 'text/csv; charset=utf-8',
+                    disposition: 'attachment'
+        end
+
         private
 
         def domain_scope(domain)
@@ -644,6 +673,120 @@ module Api
               total_count: total_count
             }
           }
+        end
+
+        # CSV builders
+        def export_domains_csv
+          links = PostMedium.links_with_removed.reorder('')
+          domains = links
+            .select(
+              "#{DOMAIN_EXPR} AS domain",
+              'COUNT(*) AS posts_count',
+              'MIN(post_media.created_at) AS first_seen',
+              'MAX(post_media.created_at) AS last_seen'
+            )
+            .group(Arel.sql(DOMAIN_EXPR))
+            .order('posts_count DESC')
+
+          domain_names = domains.map(&:domain)
+          click_expr = "regexp_replace(regexp_replace(regexp_replace(url, '^https?://', ''), '/.*', ''), '^www\\.', '')"
+          clicks = domain_names.any? ? LinkClick.where(Arel.sql("#{click_expr} IN (#{domain_names.map { |d| ActiveRecord::Base.connection.quote(d) }.join(',')})")).group(Arel.sql(click_expr)).count : {}
+          blacklisted = BlacklistedDomain.where(domain: domain_names).pluck(:domain).to_set
+
+          csv = CSV.generate do |row|
+            row << ['Domain', 'Posts', 'Clicks', 'Blacklisted', 'First Seen', 'Last Seen']
+            domains.each do |d|
+              row << [d.domain, d.posts_count, clicks[d.domain] || 0, blacklisted.include?(d.domain) ? 'Yes' : 'No', d.first_seen, d.last_seen]
+            end
+          end
+          [csv, 'link_domains']
+        end
+
+        def export_links_csv
+          links = PostMedium.links_with_removed.reorder('')
+            .select(
+              'media_url AS url',
+              'COUNT(*) AS share_count',
+              "(array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS title",
+              "#{DOMAIN_EXPR} AS domain",
+              'MAX(post_media.created_at) AS last_shared',
+              'bool_or(post_media.removed_at IS NOT NULL) AS is_removed',
+              'bool_or(post_media.flagged_suspicious) AS flagged_suspicious'
+            )
+            .group('media_url')
+            .order('share_count DESC')
+            .limit(5000)
+
+          urls = links.map(&:url)
+          clicks = LinkClick.where(url: urls).group(:url).count
+          health = LinkHealthCheck.where(url: urls).index_by(&:url)
+
+          csv = CSV.generate do |row|
+            row << ['URL', 'Domain', 'Title', 'Shares', 'Clicks', 'Removed', 'Suspicious', 'Healthy', 'Status Code', 'Last Shared']
+            links.each do |l|
+              h = health[l.url]
+              row << [l.url, l.domain, l.title, l.share_count, clicks[l.url] || 0, l.is_removed ? 'Yes' : 'No', l.flagged_suspicious ? 'Yes' : 'No', h&.healthy? ? 'Yes' : (h ? 'No' : ''), h&.status_code, l.last_shared]
+            end
+          end
+          [csv, 'link_previews']
+        end
+
+        def export_blacklist_csv
+          domains = BlacklistedDomain.includes(:admin_user).order(created_at: :desc)
+
+          csv = CSV.generate do |row|
+            row << ['Domain', 'Reason', 'Added By', 'Added At']
+            domains.each do |d|
+              row << [d.domain, d.reason, d.admin_user&.username, d.created_at]
+            end
+          end
+          [csv, 'blacklisted_domains']
+        end
+
+        def export_reports_csv
+          reports = LinkReport.order(created_at: :desc).includes(:reporter, :resolved_by).limit(5000)
+
+          csv = CSV.generate do |row|
+            row << ['URL', 'Domain', 'Reason', 'Description', 'Status', 'Reporter', 'Resolved By', 'Created At', 'Resolved At']
+            reports.each do |r|
+              row << [r.url, r.domain, r.reason, r.description, r.status, r.reporter&.username, r.resolved_by&.username, r.created_at, r.resolved_at]
+            end
+          end
+          [csv, 'link_reports']
+        end
+
+        def export_suspicious_csv
+          media = PostMedium.links.reorder('').where(flagged_suspicious: true)
+            .select(
+              'media_url AS url',
+              'COUNT(*) AS share_count',
+              "(array_agg(post_media.media_data->>'title' ORDER BY post_media.created_at DESC))[1] AS title",
+              "#{DOMAIN_EXPR} AS domain",
+              "(array_agg(post_media.suspicious_reasons ORDER BY post_media.created_at DESC))[1] AS reasons"
+            )
+            .group('media_url')
+            .order('share_count DESC')
+
+          csv = CSV.generate do |row|
+            row << ['URL', 'Domain', 'Title', 'Shares', 'Reasons']
+            media.each do |m|
+              reasons = m.reasons.is_a?(Array) ? m.reasons.join(', ') : m.reasons.to_s
+              row << [m.url, m.domain, m.title, m.share_count, reasons]
+            end
+          end
+          [csv, 'suspicious_links']
+        end
+
+        def export_broken_csv
+          checks = LinkHealthCheck.broken.order(last_checked_at: :desc)
+
+          csv = CSV.generate do |row|
+            row << ['URL', 'Status Code', 'Error', 'Redirect Count', 'Check Count', 'Last Checked']
+            checks.each do |c|
+              row << [c.url, c.status_code, c.error_message, c.redirect_count, c.check_count, c.last_checked_at]
+            end
+          end
+          [csv, 'broken_links']
         end
       end
     end

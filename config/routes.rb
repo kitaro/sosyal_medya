@@ -258,6 +258,7 @@ Rails.application.routes.draw do
             get 'link_reports'
             post 'resolve_link_reports'
             post 'dismiss_link_reports'
+            get 'export_csv'
             get '/', action: :index
           end
         end
