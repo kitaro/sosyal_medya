@@ -189,6 +189,13 @@ app/
 |-------|-----|-------|
 | POST | /reports | İçerik/kullanıcı raporu (Post, Comment, User, Repost, Conversation) |
 
+**Raporlama Kuralları:**
+- Bir kullanıcı aynı içeriği **yalnızca 1 kez** raporlayabilir (kalıcı uniqueness kısıtlaması, cooldown yok)
+- Tekrar rapor denemesi → `already_reported` hatası
+- Rapor sebepleri: `spam`, `sexual`, `hate_speech`, `harassment`, `violence`, `misinformation`, `other`
+- Rapor durumları: `pending` → `resolved` / `dismissed` (admin tarafından)
+- Post'un kaldırılması için admin incelemesi gerekir — otomatik kaldırma yok
+
 #### Keşif ve Arama (10 endpoint)
 | Metot | Yol | İşlev |
 |-------|-----|-------|
@@ -226,7 +233,11 @@ app/
 | POST | /link_clicks | Link tıklama kaydı (url, post_id) |
 | POST | /link_reports | Şüpheli link raporu (url, reason) — eşik aşılırsa otomatik bayrak |
 
-> Link güvenliği sistemi hakkında detaylı bilgi: [docs/link-safety-system.md](link-safety-system.md)
+**Link Raporlama Kuralları:**
+- Bir kullanıcı aynı URL'yi **yalnızca 1 kez** raporlayabilir (kalıcı uniqueness kısıtlaması)
+- Rapor sebepleri: `phishing`, `malware`, `scam`, `spam`, `inappropriate`, `other`
+- Eşik aşıldığında (varsayılan: 3 rapor) → `LinkReportThresholdChecker` otomatik olarak `flagged_suspicious: true` işaretler
+- Detaylı bilgi: [docs/link-safety-system.md](link-safety-system.md)
 
 ### 2.3 Veritabanı Şeması
 
