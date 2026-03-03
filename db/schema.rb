@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_03_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -123,6 +123,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.bigint "user_id", null: false
     t.index ["post_id", "created_at"], name: "idx_comments_post_created", order: { created_at: :desc }
     t.index ["post_id"], name: "index_comments_on_post_id"
+    t.index ["user_id", "created_at"], name: "idx_comments_user_created", order: { created_at: :desc }
     t.index ["user_id"], name: "index_comments_on_user_id"
   end
 
@@ -327,9 +328,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.bigint "post_id", null: false
     t.datetime "updated_at", null: false
     t.index ["hashtag_id", "post_id"], name: "index_post_hashtags_on_hashtag_id_and_post_id"
-    t.index ["hashtag_id"], name: "index_post_hashtags_on_hashtag_id"
     t.index ["post_id", "hashtag_id"], name: "index_post_hashtags_on_post_id_and_hashtag_id", unique: true
-    t.index ["post_id"], name: "index_post_hashtags_on_post_id"
   end
 
   create_table "post_images", force: :cascade do |t|
@@ -353,6 +352,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.jsonb "suspicious_reasons"
     t.datetime "updated_at", null: false
     t.index ["media_type"], name: "index_post_media_on_media_type"
+    t.index ["media_url"], name: "idx_post_media_media_url"
     t.index ["position"], name: "index_post_media_on_position"
     t.index ["post_id"], name: "index_post_media_on_post_id"
     t.index ["removed_at"], name: "index_post_media_on_removed_at", where: "(removed_at IS NOT NULL)"
@@ -374,9 +374,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.bigint "user_id", null: false
     t.integer "views_count", default: 0, null: false
     t.string "visibility", default: "public", null: false
+    t.index "(((likes_count + (comments_count * 2)) + (reposts_count * 3)))", name: "idx_posts_engagement_score", where: "(deleted_at IS NULL)"
     t.index "lower((short_code)::text)", name: "index_posts_on_lower_short_code", unique: true
     t.index ["content"], name: "index_posts_on_content_trgm", opclass: :gin_trgm_ops, using: :gin
     t.index ["created_at"], name: "index_posts_on_created_at"
+    t.index ["primary_category_id", "created_at"], name: "idx_posts_category_created_active", order: { created_at: :desc }, where: "(deleted_at IS NULL)"
     t.index ["primary_category_id"], name: "index_posts_on_primary_category_id"
     t.index ["search_vector"], name: "idx_posts_search_vector", using: :gin
     t.index ["short_code"], name: "index_posts_on_short_code", unique: true
@@ -402,11 +404,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.string "status", default: "pending", null: false
     t.datetime "updated_at", null: false
     t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable"
-    t.index ["reportable_type", "reportable_id"], name: "index_reports_on_reportable_type_and_reportable_id"
     t.index ["reporter_id", "reportable_type", "reportable_id"], name: "idx_reports_unique_per_user", unique: true
     t.index ["reporter_id"], name: "index_reports_on_reporter_id"
     t.index ["resolved_by_id"], name: "idx_reports_resolved_by"
-    t.index ["resolved_by_id"], name: "index_reports_on_resolved_by_id"
+    t.index ["status", "created_at"], name: "idx_reports_status_created", order: { created_at: :desc }
     t.index ["status"], name: "index_reports_on_status"
   end
 
@@ -441,6 +442,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.index ["created_at"], name: "index_user_login_logs_on_created_at"
     t.index ["ip_address"], name: "index_user_login_logs_on_ip_address"
     t.index ["login_successful"], name: "index_user_login_logs_on_login_successful"
+    t.index ["user_id", "created_at"], name: "idx_user_login_logs_user_created", order: { created_at: :desc }
     t.index ["user_id"], name: "index_user_login_logs_on_user_id"
   end
 
@@ -462,7 +464,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.string "timezone", default: "UTC"
     t.datetime "updated_at", null: false
     t.bigint "user_id", null: false
-    t.index ["user_id"], name: "index_user_preferences_on_user_id"
+    t.index ["user_id"], name: "index_user_preferences_on_user_id", unique: true
   end
 
   create_table "user_profiles", force: :cascade do |t|
@@ -481,7 +483,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.string "website"
     t.index "to_tsvector('simple'::regconfig, (COALESCE(full_name, ''::character varying))::text)", name: "idx_profiles_search_fullname", using: :gin
     t.index ["country"], name: "index_user_profiles_on_country"
-    t.index ["user_id"], name: "index_user_profiles_on_user_id"
+    t.index ["user_id"], name: "index_user_profiles_on_user_id", unique: true
   end
 
   create_table "user_stats", force: :cascade do |t|
@@ -501,7 +503,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.bigint "user_id", null: false
     t.index ["followers_count"], name: "index_user_stats_on_followers_count"
     t.index ["posts_count"], name: "index_user_stats_on_posts_count"
-    t.index ["user_id"], name: "index_user_stats_on_user_id"
+    t.index ["user_id"], name: "index_user_stats_on_user_id", unique: true
   end
 
   create_table "user_tokens", force: :cascade do |t|
@@ -571,6 +573,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_090133) do
     t.integer "warnings_count", default: 0, null: false
     t.index "lower((username)::text)", name: "index_users_on_lower_username", unique: true
     t.index "to_tsvector('simple'::regconfig, (COALESCE(username, ''::character varying))::text)", name: "idx_users_search_username", using: :gin
+    t.index ["account_status", "created_at"], name: "idx_users_status_created", order: { created_at: :desc }
     t.index ["account_status"], name: "index_users_on_account_status"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["email"], name: "index_users_on_email_trgm", opclass: :gin_trgm_ops, using: :gin

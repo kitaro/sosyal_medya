@@ -10,7 +10,7 @@ module Api
         data = Rails.cache.fetch(cache_key, expires_in: 5.minutes) do
           posts = Post.visible_to_public
                       .where('created_at > ?', 7.days.ago)
-                      .includes(:primary_category, :post_images, user: :user_profile)
+                      .includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
                       .order(Arel.sql('(likes_count + comments_count * 2 + reposts_count * 3) DESC'))
                       .page(params[:page])
                       .per(20)
@@ -33,16 +33,15 @@ module Api
       def users
         @users = User.where(account_status: 'active')
                     .joins(:user_stat)
-                    .includes(:user_profile, :user_stat)
+                    .includes(:user_profile, :user_stat, :user_preference)
                     .order('user_stats.followers_count DESC')
                     .page(params[:page])
                     .per([[(params[:per] || 20).to_i, 1].max, 50].min)
 
         if current_user
-          # Exclude current user, already-followed users, and blocked users
-          followed_ids = current_user.followships_as_follower
-                                     .where(status: 'accepted')
-                                     .pluck(:followed_id)
+          followed_ids = Rails.cache.fetch("user:#{current_user.id}:following_ids", expires_in: 2.minutes) do
+            current_user.followships_as_follower.where(status: 'accepted').pluck(:followed_id)
+          end
           blocked_ids = current_user.blocked_user_ids
           @users = @users.where.not(id: [current_user.id] + followed_ids + blocked_ids)
         end

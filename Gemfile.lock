@@ -89,6 +89,9 @@ GEM
     brakeman (7.1.1)
       racc
     builder (3.3.0)
+    bullet (8.1.0)
+      activesupport (>= 3.0.0)
+      uniform_notifier (~> 1.11)
     bundler-audit (0.9.3)
       bundler (>= 1.2.0)
       thor (~> 1.0)
@@ -312,6 +315,9 @@ GEM
       racc (~> 1.4)
     nokogiri (1.18.10-x86_64-linux-musl)
       racc (~> 1.4)
+    oj (3.16.15)
+      bigdecimal (>= 3.0)
+      ostruct (>= 0.2)
     os (1.1.4)
     ostruct (0.6.3)
     parallel (1.27.0)
@@ -499,6 +505,7 @@ GEM
     unicode-display_width (3.2.0)
       unicode-emoji (~> 4.1)
     unicode-emoji (4.1.0)
+    uniform_notifier (1.18.0)
     uri (1.1.1)
     useragent (0.16.11)
     websocket-driver (0.8.0)
@@ -523,6 +530,7 @@ DEPENDENCIES
   bcrypt (~> 3.1.7)
   bootsnap
   brakeman
+  bullet
   bundler-audit
   database_cleaner-active_record (~> 2.2)
   debug
@@ -532,6 +540,7 @@ DEPENDENCIES
   image_processing (~> 1.2)
   kamal
   kaminari
+  oj
   pg (~> 1.1)
   puma (>= 5.0)
   pundit

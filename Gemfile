@@ -48,6 +48,9 @@ group :development, :test do
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
 
+  # N+1 query detection
+  gem "bullet"
+
   # Testing
   gem "rspec-rails", "~> 7.1"
   gem "factory_bot_rails", "~> 6.4"
@@ -75,3 +78,6 @@ gem "pundit"
 # Content Moderation
 gem "ruby-openai"
 gem "google-cloud-vision"
+
+# Performance: faster JSON serialization
+gem "oj"

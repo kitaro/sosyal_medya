@@ -9,7 +9,7 @@ module Api
       def following
         posts = Post
           .from_active_users
-          .includes(:primary_category, :post_images, :post_media, user: :user_profile)
+          .includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
           .where(user_id: current_user.following.select(:id))
           .where("visibility IN ('public', 'followers')")
           .order(created_at: :desc)
@@ -26,7 +26,7 @@ module Api
           .visible_to_public
           .where.not(user_id: followed_ids)
           .where.not(user_id: current_user.id)
-          .includes(:primary_category, :post_images, :post_media, user: :user_profile)
+          .includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
           .discover_window
           .discover_score
           .soft_random

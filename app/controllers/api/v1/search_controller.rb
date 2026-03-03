@@ -18,7 +18,7 @@ module Api
 
         @posts = Post.visible_to_public
                     .where("search_vector @@ plainto_tsquery('simple', ?)", query)
-                    .includes(:primary_category, :post_images, user: :user_profile)
+                    .includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
 
         if current_user
           blocked_ids = current_user.blocked_user_ids
@@ -102,7 +102,7 @@ module Api
         end
 
         @posts = params[:sort] == 'popular' ? @posts.engagement_score : @posts.recent
-        @posts = @posts.includes(:primary_category, :post_images, user: :user_profile)
+        @posts = @posts.includes(:primary_category, :categories, :post_images, :post_media, user: :user_profile)
                       .page(params[:page])
                       .per(20)
 

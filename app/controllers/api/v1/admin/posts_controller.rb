@@ -181,7 +181,7 @@ module Api
           return render(json: { error: 'ids must be an array' }, status: :bad_request) unless ids.is_a?(Array)
           return render(json: { error: 'Maximum 100 posts at once' }, status: :bad_request) if ids.size > 100
 
-          posts = Post.with_deleted.where(id: ids)
+          posts = Post.with_deleted.includes(user: :user_stat).where(id: ids)
           removed_count = 0
 
           ActiveRecord::Base.transaction do
@@ -212,7 +212,7 @@ module Api
 
         # PATCH /api/v1/admin/posts/:id
         def update
-          @post = Post.find(params[:id])
+          @post = Post.includes(:user, :primary_category, :categories).find(params[:id])
 
           if @post.update(admin_post_params)
             log_admin_action('update_post', @post)

@@ -6,7 +6,7 @@ module Api
         @bookmarks = current_user.bookmarks
                                 .joins(post: :user)
                                 .where(users: { account_status: 'active' })
-                                .includes(post: [{ user: :user_profile }, :primary_category, :post_images])
+                                .includes(post: [{ user: :user_profile }, :primary_category, :categories, :post_images, :post_media])
                                 .recent
                                 .page(params[:page])
                                 .per(20)

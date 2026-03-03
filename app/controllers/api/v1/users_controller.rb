@@ -79,17 +79,16 @@ module Api
         is_own = current_user&.id == @user.id
         is_follower = !is_own && current_user&.following?(@user)
         is_private = @user.private_account?
-        is_blocked = !is_own && current_user&.blocked?(@user) || false
         blocked_between = !is_own && current_user&.any_block_between?(@user) || false
         restricted = (is_private && !is_own && !is_follower) || blocked_between
 
         response = {
           user: serialize_user_full(@user, include_email: is_own),
-          is_following: current_user&.following?(@user),
+          is_following: is_follower,
           follow_requested: current_user&.follow_requested?(@user),
           is_private: is_private,
           is_restricted: restricted,
-          is_blocked: is_blocked
+          is_blocked: blocked_between
         }
 
         if restricted
@@ -197,7 +196,7 @@ module Api
 
         @followers = @user.followers
                           .where(followships: { status: "accepted" })
-                          .includes(:user_profile)
+                          .includes(:user_profile, :user_preference, :user_stat)
                           .order("followships.created_at DESC")
                           .page(params[:page])
                           .per(20)
@@ -219,7 +218,7 @@ module Api
 
         @following = @user.following
                           .where(followships: { status: "accepted" })
-                          .includes(:user_profile)
+                          .includes(:user_profile, :user_preference, :user_stat)
                           .order("followships.created_at DESC")
                           .page(params[:page])
                           .per(20)

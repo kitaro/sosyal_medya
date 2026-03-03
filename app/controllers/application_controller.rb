@@ -68,7 +68,7 @@ class ApplicationController < ActionController::API
 
   def touch_last_seen
     return unless current_user
-    return if current_user.last_seen_at && current_user.last_seen_at > 1.minute.ago
+    return if current_user.last_seen_at && current_user.last_seen_at > 5.minutes.ago
 
     current_user.update_column(:last_seen_at, Time.current)
   end
