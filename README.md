@@ -53,9 +53,9 @@ app/
 ├── controllers/
 │   ├── concerns/      # 3 concern (feed_query, geo_locatable, privacy_checkable)
 │   └── api/v1/        # 28 user controller + 9 admin controller
-├── models/            # 36 model (+ 1 concern)
-├── policies/          # 6 Pundit policy
-├── serializers/       # 7 serializer module
+├── models/            # 36 model (+ 1 concern) + 3 engine model
+├── policies/          # 6 Pundit policy + 1 engine policy
+├── serializers/       # 7 serializer module + 1 engine serializer
 ├── services/          # 10 service
 │   ├── block_service.rb
 │   ├── content_moderation_service.rb
@@ -75,9 +75,16 @@ app/
     ├── notify_job.rb
     ├── notify_mentions_job.rb
     └── notify_reposters_job.rb
+
+engines/
+└── nexus_entities/    # Rails Engine — Entity system (company, place, event, project)
+    ├── app/controllers/nexus_entities/api/v1/  # 3 controller
+    ├── app/models/nexus_entities/              # 3 model
+    ├── app/policies/nexus_entities/            # 1 policy
+    └── app/serializers/nexus_entities/         # 1 serializer
 ```
 
-## API Overview (95+ endpoints)
+## API Overview (106+ endpoints)
 
 | Category | Endpoints | Description |
 |----------|-----------|-------------|
@@ -93,12 +100,13 @@ app/
 | Link Safety | 2 | Link click tracking, user reports |
 | Settings | 2 | User preferences |
 | Reports | 1 | Content/user reporting |
+| NEXUS Entities | 11 | Entity CRUD, members, connections (Rails Engine) |
 | Admin - General | 18 | Users, posts, categories, hashtags, reports, logs |
 | Admin - Link Safety | 17 | Stats, blacklist, health checks, CSV export |
 
-All endpoints prefixed with `/api/v1/`. Admin endpoints under `/api/v1/admin/`.
+Main endpoints prefixed with `/api/v1/`. Admin endpoints under `/api/v1/admin/`. NEXUS engine under `/nexus/api/v1/`.
 
-## Database (34+ tables, 66 migrations)
+## Database (37+ tables, 69 migrations)
 
 - **User domain:** users, user_profiles, user_preferences, user_stats, user_tokens, user_login_logs, username_histories
 - **Content domain:** posts, post_images, post_media, post_categories, post_events, post_hashtags, comments, categories, hashtags
@@ -106,6 +114,7 @@ All endpoints prefixed with `/api/v1/`. Admin endpoints under `/api/v1/admin/`.
 - **Messaging domain:** conversations, conversation_participants, messages, message_images, message_reactions
 - **Link safety domain:** link_clicks, link_health_checks, link_reports, blacklisted_domains
 - **Moderation domain:** reports, user_warnings, content_moderations, admin_action_logs
+- **NEXUS entities (engine):** nexus_entities_entities, nexus_entities_entity_memberships, nexus_entities_entity_connections
 
 ## Modules
 
@@ -122,7 +131,8 @@ All endpoints prefixed with `/api/v1/`. Admin endpoints under `/api/v1/admin/`.
 | 9 | **Link Safety** | 4-layer system: heuristic pattern detection, domain blacklist, user reports with thresholds, passive health checks |
 | 10 | **Content Moderation** | Local profanity filter (sync) + OpenAI text analysis + Google Cloud Vision image analysis (async), auto soft-delete + user warning |
 | 11 | **Admin Panel** | User management (suspend/activate/delete), content moderation, category/hashtag management, link safety dashboard, CSV exports, action logs |
-| 12 | **Infrastructure** | Solid Queue (DB-backed jobs), Solid Cable (DB-backed WebSocket), Active Storage, Rack::Attack rate limiting, Pundit authorization |
+| 12 | **NEXUS Entities** | Modular entity system (company, place, event, project) as Rails Engine, memberships, inter-entity connections |
+| 13 | **Infrastructure** | Solid Queue (DB-backed jobs), Solid Cable (DB-backed WebSocket), Active Storage, Rack::Attack rate limiting, Pundit authorization |
 
 ## Key Features
 

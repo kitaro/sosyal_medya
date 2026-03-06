@@ -99,6 +99,27 @@ app/
     ├── notify_job.rb
     ├── notify_mentions_job.rb
     └── notify_reposters_job.rb
+
+engines/
+└── nexus_entities/         # Rails Engine — Entity sistemi (Faz 1)
+    ├── app/
+    │   ├── controllers/nexus_entities/
+    │   │   ├── application_controller.rb
+    │   │   └── api/v1/
+    │   │       ├── entities_controller.rb
+    │   │       ├── entity_members_controller.rb
+    │   │       └── entity_connections_controller.rb
+    │   ├── models/nexus_entities/
+    │   │   ├── entity.rb
+    │   │   ├── entity_membership.rb
+    │   │   └── entity_connection.rb
+    │   ├── policies/nexus_entities/
+    │   │   └── entity_policy.rb
+    │   └── serializers/nexus_entities/
+    │       └── entity_serializer.rb
+    ├── config/routes.rb
+    ├── db/migrate/
+    └── spec/
 ```
 
 ### 2.2 Endpoint Envanteri (95+)
@@ -239,6 +260,22 @@ app/
 - Eşik aşıldığında (varsayılan: 3 rapor) → `LinkReportThresholdChecker` otomatik olarak `flagged_suspicious: true` işaretler
 - Detaylı bilgi: [docs/link-safety-system.md](link-safety-system.md)
 
+### 2.2b NEXUS Entity Endpoint'leri (8 endpoint) — `/nexus` prefix
+
+| Metot | Yol | İşlev |
+|-------|-----|-------|
+| GET | /nexus/api/v1/entities | Entity listesi (tür/arama filtreli, paginated) |
+| POST | /nexus/api/v1/entities | Entity oluştur (company/place/event/project) |
+| GET | /nexus/api/v1/entities/:slug | Entity detayı (visibility + policy kontrollü) |
+| PATCH | /nexus/api/v1/entities/:slug | Entity güncelle (manager yetkisi) |
+| DELETE | /nexus/api/v1/entities/:slug | Entity sil (owner/admin yetkisi) |
+| GET | /nexus/api/v1/entities/:slug/members | Üye listesi (paginated, görünürlük kontrollü) |
+| POST | /nexus/api/v1/entities/:slug/members | Üye ekle (manager yetkisi) |
+| DELETE | /nexus/api/v1/entities/:slug/members/:id | Üye kaldır (soft delete — ended_at) |
+| GET | /nexus/api/v1/entities/:slug/connections | Entity bağlantıları |
+| POST | /nexus/api/v1/entities/:slug/connections | Bağlantı oluştur (5 tür) |
+| DELETE | /nexus/api/v1/entities/:slug/connections/:id | Bağlantı kaldır |
+
 ### 2.3 Veritabanı Şeması
 
 #### Kullanıcı Alanı (7 tablo)
@@ -328,6 +365,24 @@ app/
 - `domain` (unique), `reason`, `added_by_id`
 
 > Detay: [docs/link-safety-system.md](link-safety-system.md) — 4 katmanlı güvenlik sistemi, servisler, job'lar, eşik değerleri
+
+#### NEXUS Entity Alanı (3 tablo — Rails Engine)
+
+**nexus_entities_entities**: Şirket, mekan, etkinlik, proje
+- `entity_type` (company/place/event/project), `name`, `slug` (unique)
+- `visibility` (public/followers/private), `owner_id` (FK → users)
+- `metadata` (JSONB), `starts_at`, `ends_at`, `website`, `location`
+- `members_count`, `followers_count` (counter cache)
+- GIN indeks: full-text search on name
+
+**nexus_entities_entity_memberships**: Entity üyelikleri
+- `entity_id`, `user_id` (unique pair), `role`, `visibility`
+- `started_at`, `ended_at` (soft delete)
+
+**nexus_entities_entity_connections**: Entity arası bağlantılar
+- `source_entity_id`, `target_entity_id`, `connection_type`
+- Türler: located_at, part_of, sponsored_by, partnered_with, organized_by
+- Self-referencing koruması
 
 #### Moderasyon Alanı (4 tablo)
 
@@ -853,18 +908,19 @@ render json: { error: 'rate_limited' }, status: 429 if count > MAX_MESSAGES_PER_
 
 | Metrik | Backend | Frontend |
 |--------|---------|----------|
-| Modeller / Bileşenler | 36 model | 58+ bileşen |
-| Controller / Sayfa | 28 controller + 9 admin | 17 kullanıcı + 18 admin sayfa |
-| Endpoint | 95+ | 80+ API çağrısı |
+| Modeller / Bileşenler | 39 model (36 + 3 engine) | 58+ bileşen |
+| Controller / Sayfa | 31 controller (28 + 3 engine) + 9 admin | 17 kullanıcı + 18 admin sayfa |
+| Endpoint | 106+ (95 + 11 engine) | 80+ API çağrısı |
 | Service | 10 service | — |
 | Job | 7 job (+1 base) | — |
-| Serializer | 7 modül | — |
-| Policy | 6 Pundit policy | — |
+| Serializer | 8 modül (7 + 1 engine) | — |
+| Policy | 7 Pundit policy (6 + 1 engine) | — |
 | Context | — | 5 context |
 | Hook | — | 16 custom hook |
 | Çeviri anahtarı | 5 dil | 500+ anahtar/dil |
-| Veritabanı tablosu | 34+ | — |
-| Migration | 66 | — |
+| Veritabanı tablosu | 37+ (34 + 3 engine) | — |
+| Migration | 69 | — |
+| Rails Engine | 1 (nexus_entities) | — |
 
 ---
 

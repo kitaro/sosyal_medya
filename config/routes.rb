@@ -280,6 +280,9 @@ Rails.application.routes.draw do
     end
   end
   
+  # Engines
+  mount NexusEntities::Engine => '/nexus'
+
   # Root path
   root 'api/v1/posts#index'
 end

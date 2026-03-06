@@ -81,3 +81,6 @@ gem "google-cloud-vision"
 
 # Performance: faster JSON serialization
 gem "oj"
+
+# Engines
+gem "nexus_entities", path: "engines/nexus_entities"

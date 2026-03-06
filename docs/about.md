@@ -71,7 +71,7 @@ Paylaşımlardaki harici bağlantılar çok katmanlı bir güvenlik sistemiyle k
 | Yetkilendirme | Pundit (policy tabanlı) |
 | Çoklu dil | i18next (frontend), Rails I18n + JSONB (backend) |
 
-Sunucu tarafında 34+ veritabanı tablosu, 95+ API endpoint'i, 28 kullanıcı controller'ı ve 9 admin controller'ı bulunur. Arayüz tarafında 17 kullanıcı sayfası, 18 admin sayfası, 58+ bileşen ve 5 durum yönetimi katmanı (Context) yer alır.
+Sunucu tarafında 37+ veritabanı tablosu, 106+ API endpoint'i, 31 kullanıcı controller'ı (28 + 3 engine) ve 9 admin controller'ı bulunur. Modüler monolith mimarisi ile `nexus_entities` Rails Engine'i entity sistemini (şirket, mekan, etkinlik, proje) barındırır. Arayüz tarafında 17 kullanıcı sayfası, 18 admin sayfası, 58+ bileşen ve 5 durum yönetimi katmanı (Context) yer alır.
 
 ---
 

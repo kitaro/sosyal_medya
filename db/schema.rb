@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_03_03_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_06_195431) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
@@ -278,6 +278,59 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_100000) do
     t.index ["conversation_id"], name: "index_messages_on_conversation_id"
     t.index ["deleted_at"], name: "index_messages_on_deleted_at", where: "(deleted_at IS NOT NULL)"
     t.index ["sender_id"], name: "index_messages_on_sender_id"
+  end
+
+  create_table "nexus_entities_entities", force: :cascade do |t|
+    t.string "avatar_url"
+    t.string "cover_url"
+    t.datetime "created_at", null: false
+    t.text "description"
+    t.datetime "ends_at"
+    t.string "entity_type", null: false
+    t.integer "followers_count", default: 0, null: false
+    t.string "location"
+    t.integer "members_count", default: 0, null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.string "name", null: false
+    t.bigint "owner_id", null: false
+    t.string "slug", null: false
+    t.datetime "starts_at"
+    t.datetime "updated_at", null: false
+    t.boolean "verified", default: false, null: false
+    t.string "visibility", default: "public", null: false
+    t.string "website"
+    t.index "to_tsvector('simple'::regconfig, (COALESCE(name, ''::character varying))::text)", name: "idx_entities_search_name", using: :gin
+    t.index ["entity_type"], name: "index_nexus_entities_entities_on_entity_type"
+    t.index ["owner_id"], name: "index_nexus_entities_entities_on_owner_id"
+    t.index ["slug"], name: "index_nexus_entities_entities_on_slug", unique: true
+    t.index ["visibility"], name: "index_nexus_entities_entities_on_visibility"
+  end
+
+  create_table "nexus_entities_entity_connections", force: :cascade do |t|
+    t.string "connection_type", null: false
+    t.datetime "created_at", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.bigint "source_entity_id", null: false
+    t.bigint "target_entity_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["source_entity_id", "target_entity_id", "connection_type"], name: "idx_entity_connections_unique", unique: true
+    t.index ["source_entity_id"], name: "index_nexus_entities_entity_connections_on_source_entity_id"
+    t.index ["target_entity_id"], name: "index_nexus_entities_entity_connections_on_target_entity_id"
+  end
+
+  create_table "nexus_entities_entity_memberships", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.date "ended_at"
+    t.bigint "entity_id", null: false
+    t.jsonb "metadata", default: {}, null: false
+    t.string "role"
+    t.date "started_at"
+    t.datetime "updated_at", null: false
+    t.bigint "user_id", null: false
+    t.string "visibility", default: "public", null: false
+    t.index ["entity_id", "user_id"], name: "idx_entity_memberships_unique", unique: true
+    t.index ["entity_id"], name: "index_nexus_entities_entity_memberships_on_entity_id"
+    t.index ["user_id"], name: "index_nexus_entities_entity_memberships_on_user_id"
   end
 
   create_table "notifications", force: :cascade do |t|
@@ -608,6 +661,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_03_03_100000) do
   add_foreign_key "message_reactions", "users"
   add_foreign_key "messages", "conversations"
   add_foreign_key "messages", "users", column: "sender_id"
+  add_foreign_key "nexus_entities_entities", "users", column: "owner_id"
+  add_foreign_key "nexus_entities_entity_connections", "nexus_entities_entities", column: "source_entity_id"
+  add_foreign_key "nexus_entities_entity_connections", "nexus_entities_entities", column: "target_entity_id"
+  add_foreign_key "nexus_entities_entity_memberships", "nexus_entities_entities", column: "entity_id"
+  add_foreign_key "nexus_entities_entity_memberships", "users"
   add_foreign_key "notifications", "users", column: "actor_id"
   add_foreign_key "notifications", "users", column: "recipient_id"
   add_foreign_key "post_categories", "categories"

@@ -1,3 +1,9 @@
+PATH
+  remote: engines/nexus_entities
+  specs:
+    nexus_entities (0.1.0)
+      rails (>= 8.0)
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -540,6 +546,7 @@ DEPENDENCIES
   image_processing (~> 1.2)
   kamal
   kaminari
+  nexus_entities!
   oj
   pg (~> 1.1)
   puma (>= 5.0)
