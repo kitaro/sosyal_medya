@@ -3,6 +3,17 @@ module NexusEntities
     ENTITY_TYPES = %w[company place event project].freeze
     VISIBILITIES = %w[public followers private].freeze
 
+    # Ortak roller (tüm entity türleri için geçerli)
+    COMMON_ROLES = %w[owner admin member].freeze
+
+    # Türe özel roller
+    TYPE_ROLES = {
+      "company" => %w[manager employee intern],
+      "place"   => %w[manager staff guide],
+      "event"   => %w[moderator speaker volunteer attendee],
+      "project" => %w[maintainer contributor tester]
+    }.freeze
+
     belongs_to :owner, class_name: "::User"
     has_many :memberships, class_name: "NexusEntities::EntityMembership", dependent: :destroy
     has_many :members, through: :memberships, source: :user
@@ -32,9 +43,13 @@ module NexusEntities
     def event?   = entity_type == "event"
     def project? = entity_type == "project"
 
+    def allowed_roles
+      COMMON_ROLES + (TYPE_ROLES[entity_type] || [])
+    end
+
     def managed_by?(user)
       return false unless user
-      owner_id == user.id || memberships.exists?(user_id: user.id, role: %w[admin founder owner])
+      owner_id == user.id || memberships.exists?(user_id: user.id, role: %w[admin owner])
     end
 
     private

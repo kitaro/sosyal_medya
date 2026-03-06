@@ -39,13 +39,38 @@ module NexusEntities
           end
         end
 
+        def update
+          authorize entity, :manage_members?
+
+          membership = entity.memberships.find(params[:id])
+
+          if membership.role == "owner"
+            return render json: { errors: ["Cannot change the owner role"] }, status: :forbidden
+          end
+
+          if membership.update(role: params[:role])
+            render json: { member: serialize_membership(membership) }
+          else
+            render json: { errors: membership.errors.full_messages }, status: :unprocessable_entity
+          end
+        end
+
         def destroy
           authorize entity, :manage_members?
 
           membership = entity.memberships.find(params[:id])
+
+          if membership.role == "owner"
+            return render json: { errors: ["Cannot remove the owner"] }, status: :forbidden
+          end
+
           membership.update!(ended_at: Time.current)
 
           head :no_content
+        end
+
+        def roles
+          render json: { roles: entity.allowed_roles }
         end
 
         private
