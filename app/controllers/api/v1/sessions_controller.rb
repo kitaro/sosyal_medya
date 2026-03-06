@@ -114,12 +114,12 @@ module Api
               bio: profile&.bio,
               motto: profile&.motto,
               avatar_url: profile&.avatar_url,
-              location: profile&.location,
-              website: profile&.website,
-              date_of_birth: profile&.date_of_birth,
-              gender: profile&.gender,
+              cover_photo_url: profile&.cover_photo_url,
+              city: profile&.city,
               country: profile&.country,
-              phone_number: profile&.phone_number
+              website: profile&.website,
+              birth_date: profile&.birth_date,
+              gender: profile&.gender
             },
             stats: {
               posts_count: stat&.posts_count || 0,
@@ -131,13 +131,14 @@ module Api
             },
             preferences: {
               theme: pref&.theme,
-              language: pref&.language,
-              private_account: pref&.private_account,
+              locale: pref&.locale,
+              timezone: pref&.timezone,
+              profile_visibility: pref&.profile_visibility,
               show_online_status: pref&.show_online_status,
-              dm_permission: pref&.dm_permission,
+              allow_dms_from: pref&.allow_dms_from,
               show_read_receipts: pref&.show_read_receipts,
               show_typing_indicator: pref&.show_typing_indicator,
-              notification_preferences: pref&.notification_preferences
+              notification_settings: pref&.notification_settings
             },
             username_change_info: current_user.username_change_info
           }

@@ -68,6 +68,43 @@ RSpec.describe 'Api::V1::Sessions', type: :request do
       expect(json_response['user']['id']).to eq(user.id)
     end
 
+    it 'returns profile fields matching DB schema' do
+      user = create(:user)
+      user.profile.update!(full_name: 'Test User', bio: 'Hello', city: 'Istanbul', country: 'TR', birth_date: '1990-01-01')
+      sign_in(user)
+      get '/api/v1/me'
+
+      profile = json_response['user']['profile']
+      expect(profile).to have_key('city')
+      expect(profile).to have_key('country')
+      expect(profile).to have_key('birth_date')
+      expect(profile).to have_key('cover_photo_url')
+      expect(profile).not_to have_key('location')
+      expect(profile).not_to have_key('date_of_birth')
+      expect(profile).not_to have_key('phone_number')
+      expect(profile['city']).to eq('Istanbul')
+      expect(profile['birth_date']).to eq('1990-01-01')
+    end
+
+    it 'returns preference fields matching DB schema' do
+      user = create(:user)
+      user.preference.update!(locale: 'tr', profile_visibility: 'private', allow_dms_from: 'following')
+      sign_in(user)
+      get '/api/v1/me'
+
+      prefs = json_response['user']['preferences']
+      expect(prefs).to have_key('locale')
+      expect(prefs).to have_key('profile_visibility')
+      expect(prefs).to have_key('allow_dms_from')
+      expect(prefs).to have_key('notification_settings')
+      expect(prefs).not_to have_key('language')
+      expect(prefs).not_to have_key('private_account')
+      expect(prefs).not_to have_key('dm_permission')
+      expect(prefs).not_to have_key('notification_preferences')
+      expect(prefs['locale']).to eq('tr')
+      expect(prefs['profile_visibility']).to eq('private')
+    end
+
     it 'returns unauthorized when not authenticated' do
       get '/api/v1/me'
       expect(response).to have_http_status(:unauthorized)
