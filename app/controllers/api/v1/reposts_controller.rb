@@ -7,7 +7,7 @@ module Api
 
       # GET /api/v1/reposts/:id
       def show
-        @repost = Repost.includes(:user, original_post: [:primary_category, :categories, :post_images, :post_media, user: :user_profile])
+        @repost = Repost.includes(user: [:user_profile, :user_preference], original_post: [:primary_category, :categories, :post_images, :post_media, user: [:user_profile, :user_preference]])
                         .find(params[:id])
         post = @repost.original_post
 

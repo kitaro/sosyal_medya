@@ -33,7 +33,7 @@ module Api
       # GET /api/v1/follow_requests
       def pending_requests
         @requests = current_user.pending_follow_requests
-                                .includes(follower: :user_profile)
+                                .includes(follower: [:user_profile, :user_preference])
                                 .order(created_at: :desc)
                                 .page(params[:page])
                                 .per(20)
@@ -70,7 +70,7 @@ module Api
         {
           id: followship.id,
           follower: serialize_user_mini(followship.follower).merge(
-            full_name: followship.follower.profile.full_name
+            full_name: followship.follower.profile&.full_name
           ),
           created_at: followship.created_at
         }

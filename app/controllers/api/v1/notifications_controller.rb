@@ -6,7 +6,7 @@ module Api
         @notifications = current_user.notifications_received
                                     .joins(:actor)
                                     .where(users: { account_status: 'active' })
-                                    .includes(:notifiable, actor: :user_profile)
+                                    .includes(:notifiable, actor: [:user_profile, :user_preference])
                                     .recent
                                     .page(params[:page])
                                     .per(20)
@@ -32,7 +32,7 @@ module Api
       # GET /api/v1/notifications/:id
       def show
         @notification = current_user.notifications_received
-                                    .includes(:notifiable, actor: :user_profile)
+                                    .includes(:notifiable, actor: [:user_profile, :user_preference])
                                     .find(params[:id])
         related_posts_map = preload_related_posts([@notification])
         render json: { notification: notification_json(@notification, related_posts_map) }

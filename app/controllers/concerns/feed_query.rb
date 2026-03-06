@@ -3,15 +3,23 @@ module FeedQuery
 
   private
 
-  # SECURITY: visibility_condition must be a hardcoded SQL fragment, never user input
-  def build_regular_posts_sql(user_id:, visibility_condition: "1=1")
+  VISIBILITY_CONDITIONS = {
+    all: "1=1",
+    public: "posts.visibility = 'public'",
+    public_and_followers: "posts.visibility IN ('public', 'followers')",
+    followers: "posts.visibility = 'followers'",
+    private: "posts.visibility = 'private'"
+  }.freeze
+
+  def build_regular_posts_sql(user_id:, visibility: :all)
+    condition = VISIBILITY_CONDITIONS.fetch(visibility, VISIBILITY_CONDITIONS[:all])
     sanitize_feed_sql(<<~SQL, user_id.to_i)
       SELECT posts.id AS post_id, posts.created_at AS feed_time,
              NULL::integer AS repost_user_id, NULL::varchar AS repost_username,
              NULL::text AS repost_comment, NULL::integer AS repost_id
       FROM posts
       INNER JOIN users ON users.id = posts.user_id AND users.account_status = 'active'
-      WHERE posts.deleted_at IS NULL AND posts.user_id = ? AND #{visibility_condition}
+      WHERE posts.deleted_at IS NULL AND posts.user_id = ? AND #{condition}
     SQL
   end
 
@@ -59,12 +67,13 @@ module FeedQuery
   ALLOWED_FEED_ORDERS = %w[feed_time\ DESC bookmarks_received_count\ DESC].freeze
 
   def execute_feed_query(source_sql, page:, per_page:, order: 'feed_time DESC')
-    order = 'feed_time DESC' unless ALLOWED_FEED_ORDERS.include?(order)
-    offset = (page - 1) * per_page
+    safe_order = ALLOWED_FEED_ORDERS.include?(order) ? order : ALLOWED_FEED_ORDERS.first
+    limit = (per_page + 1).to_i.clamp(1, 51)
+    offset = ((page - 1) * per_page).to_i.clamp(0, 100_000)
 
     # Bir fazla satır çek — has_next_page tespiti için (COUNT sorgusu eliminasyonu)
     feed_rows = ActiveRecord::Base.connection.select_all(
-      "#{source_sql} ORDER BY #{order} LIMIT #{(per_page + 1).to_i} OFFSET #{offset.to_i}"
+      sanitize_feed_sql("#{source_sql} ORDER BY #{safe_order} LIMIT ? OFFSET ?", limit, offset)
     ).to_a
 
     has_next_page = feed_rows.size > per_page

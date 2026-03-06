@@ -244,19 +244,19 @@ module Api
         page, per_page = sanitize_feed_params
         user_id = @user.id.to_i
 
-        visibility_condition = if current_user&.id == @user.id
-                                 case params[:visibility]
-                                 when 'followers' then "posts.visibility = 'followers'"
-                                 when 'private'   then "posts.visibility = 'private'"
-                                 else "1=1"
-                                 end
-                               elsif current_user&.following?(@user)
-                                 "posts.visibility IN ('public', 'followers')"
-                               else
-                                 "posts.visibility = 'public'"
-                               end
+        visibility = if current_user&.id == @user.id
+                       case params[:visibility]
+                       when 'followers' then :followers
+                       when 'private'   then :private
+                       else :all
+                       end
+                     elsif current_user&.following?(@user)
+                       :public_and_followers
+                     else
+                       :public
+                     end
 
-        regular_sql = build_regular_posts_sql(user_id: user_id, visibility_condition: visibility_condition)
+        regular_sql = build_regular_posts_sql(user_id: user_id, visibility: visibility)
         repost_sql = build_repost_sql(user_ids: [user_id])
 
         received_bookmarks_sql = sanitize_feed_sql(<<~SQL, user_id)
