@@ -2,7 +2,7 @@ module Api
   module V1
     class SessionsController < ApplicationController
       include GeoLocatable
-      skip_before_action :authenticate_user!, only: [:create]
+      skip_before_action :authenticate_user!, only: [:create, :me]
       skip_before_action :require_active_account!, only: [:create, :me, :destroy]
 
       # POST /api/v1/login
@@ -97,6 +97,11 @@ module Api
 
       # GET /api/v1/me
       def me
+        unless current_user
+          render json: { user: nil }
+          return
+        end
+
         profile = current_user.profile
         stat = current_user.stat
         pref = current_user.preference

@@ -2,13 +2,16 @@
 # Gerçekçi demo verisi — kuluçka/yatırımcı sunumu için
 
 puts "🗑️  Cleaning database..."
-# Sıra önemli (foreign key'ler)
-[MessageReaction, MessageImage, Message, ConversationParticipant, Conversation,
- Notification, Bookmark, Repost, Like, Comment, PostImage, PostCategory, Post,
- Followship, UsernameHistory, UserToken, UserLoginLog,
- UserStat, UserPreference, UserProfile, User].each do |model|
-  model.unscoped.delete_all
-end
+# TRUNCATE CASCADE ile FK sorunlarından kaçın
+tables_to_clean = %w[
+  nexus_entities_entity_connections nexus_entities_entity_memberships nexus_entities_entities
+  content_moderations reports post_hashtags post_media
+  message_reactions message_images messages conversation_participants conversations
+  notifications bookmarks reposts likes comments post_images post_categories posts
+  followships username_histories user_tokens user_login_logs
+  user_stats user_preferences user_profiles users
+]
+ActiveRecord::Base.connection.execute("TRUNCATE TABLE #{tables_to_clean.join(', ')} CASCADE")
 # Kullanıcı kategorilerini sil, sistem kategorilerini koru
 Category.where.not(user_id: nil).delete_all
 puts "✅ Database cleaned (system categories preserved)"
@@ -523,6 +526,209 @@ UserStat.recalculate_all!
 puts "✅ Stats recalculated"
 
 # ─────────────────────────────────────────────
+# 12. NEXUS ENTITIES
+# ─────────────────────────────────────────────
+puts "\n🏢 Creating NEXUS entities..."
+
+ENTITIES_DATA = [
+  # Şirketler
+  {
+    name: 'CodeCraft Studios', entity_type: 'company', owner: 'engindemir',
+    description: 'Açık kaynak yazılım geliştirme stüdyosu. Ruby on Rails, React ve TypeScript odaklı projeler.',
+    location: 'Istanbul, Turkey', website: 'https://codecraft.dev', visibility: 'public',
+    members: [
+      { user: 'mehmetyilmaz', role: 'manager' },
+      { user: 'serapgunes', role: 'employee' },
+      { user: 'batuhan_dev', role: 'employee' },
+      { user: 'iremdeniz', role: 'employee' },
+      { user: 'zeynepozturk', role: 'intern' },
+    ]
+  },
+  {
+    name: 'NovaTech AI', entity_type: 'company', owner: 'pinaraydin',
+    description: 'Yapay zeka ve doğal dil işleme alanında araştırma ve geliştirme. LLM fine-tuning, RAG sistemleri.',
+    location: 'Istanbul, Turkey', website: 'https://novatech-ai.com', visibility: 'public',
+    members: [
+      { user: 'zeynepozturk', role: 'manager' },
+      { user: 'halenur', role: 'employee' },
+      { user: 'kerembal', role: 'employee' },
+    ]
+  },
+  {
+    name: 'Pixel Indie Games', entity_type: 'company', owner: 'canpolat',
+    description: 'İndie oyun stüdyosu. Pixel art, roguelike ve hikaye odaklı oyunlar geliştiriyoruz.',
+    location: 'Eskisehir, Turkey', visibility: 'public',
+    members: [
+      { user: 'emrecan', role: 'employee' },
+      { user: 'elifcan', role: 'employee' },
+    ]
+  },
+
+  # Mekanlar
+  {
+    name: 'Kolektif House Levent', entity_type: 'place', owner: 'burakhan',
+    description: 'Coworking alanı ve etkinlik merkezi. Tech topluluğunun buluşma noktası.',
+    location: 'Levent, Istanbul', website: 'https://kolektifhouse.co', visibility: 'public',
+    members: [
+      { user: 'engindemir', role: 'member' },
+      { user: 'serapgunes', role: 'staff' },
+      { user: 'halenur', role: 'member' },
+      { user: 'batuhan_dev', role: 'guide' },
+    ]
+  },
+  {
+    name: 'Ziggy Cafe Ürgüp', entity_type: 'place', owner: 'melisakoc',
+    description: 'Kapadokya\'nın en iyi testi kebabı burada. Manzaralı teras, sıcak atmosfer.',
+    location: 'Ürgüp, Nevşehir', visibility: 'public',
+    members: [
+      { user: 'elifcan', role: 'guide' },
+    ]
+  },
+
+  # Etkinlikler
+  {
+    name: 'Istanbul Tech Summit 2026', entity_type: 'event', owner: 'engindemir',
+    description: 'İstanbul\'un en büyük teknoloji zirvesi. Frontend, backend, DevOps, AI — hepsi bir arada. 500+ katılımcı.',
+    location: 'Haliç Kongre Merkezi, Istanbul', website: 'https://istanbultechsummit.com',
+    visibility: 'public', starts_at: 45.days.from_now, ends_at: 47.days.from_now,
+    members: [
+      { user: 'burakhan', role: 'moderator' },
+      { user: 'serapgunes', role: 'speaker' },
+      { user: 'pinaraydin', role: 'speaker' },
+      { user: 'batuhan_dev', role: 'speaker' },
+      { user: 'halenur', role: 'speaker' },
+      { user: 'deryaaktas', role: 'speaker' },
+      { user: 'mehmetyilmaz', role: 'volunteer' },
+      { user: 'aysekaya', role: 'volunteer' },
+      { user: 'ali_celik', role: 'attendee' },
+      { user: 'gulcinkara', role: 'attendee' },
+      { user: 'omerfaruk', role: 'attendee' },
+      { user: 'nurayildiz', role: 'attendee' },
+      { user: 'kerembal', role: 'attendee' },
+    ]
+  },
+  {
+    name: 'Women in Tech Meetup', entity_type: 'event', owner: 'zeynepozturk',
+    description: 'Teknolojide kadınlar buluşması. Mentörlük, networking, ilham verici konuşmalar.',
+    location: 'Ankara', visibility: 'public', starts_at: 20.days.from_now, ends_at: 20.days.from_now + 4.hours,
+    members: [
+      { user: 'pinaraydin', role: 'speaker' },
+      { user: 'halenur', role: 'speaker' },
+      { user: 'serapgunes', role: 'moderator' },
+      { user: 'aysekaya', role: 'volunteer' },
+      { user: 'iremdeniz', role: 'attendee' },
+      { user: 'gulcinkara', role: 'attendee' },
+      { user: 'elifcan', role: 'attendee' },
+      { user: 'nurayildiz', role: 'attendee' },
+      { user: 'melisakoc', role: 'attendee' },
+      { user: 'deryaaktas', role: 'attendee' },
+    ]
+  },
+  {
+    name: 'Game Jam 48h', entity_type: 'event', owner: 'canpolat',
+    description: '48 saatte oyun yap! Tema açıklanır, takımlar kurulur, oyunlar geliştirilir. Kazanan ödül alır.',
+    location: 'Online', visibility: 'public', starts_at: 30.days.from_now, ends_at: 32.days.from_now,
+    members: [
+      { user: 'emrecan', role: 'moderator' },
+      { user: 'batuhan_dev', role: 'volunteer' },
+      { user: 'ali_celik', role: 'attendee' },
+      { user: 'engindemir', role: 'attendee' },
+    ]
+  },
+
+  # Projeler
+  {
+    name: 'SosyalMedya Platform', entity_type: 'project', owner: 'engindemir',
+    description: 'Açık kaynak sosyal medya platformu. Rails 8 + React. Modüler mimari, NEXUS engine sistemi.',
+    location: 'Remote', website: 'https://github.com/engindemir/sosyal-medya',
+    visibility: 'public',
+    members: [
+      { user: 'mehmetyilmaz', role: 'maintainer' },
+      { user: 'serapgunes', role: 'contributor' },
+      { user: 'batuhan_dev', role: 'contributor' },
+      { user: 'burakhan', role: 'contributor' },
+      { user: 'iremdeniz', role: 'tester' },
+      { user: 'aysekaya', role: 'contributor' },
+    ]
+  },
+  {
+    name: 'HomeAutomation Pi', entity_type: 'project', owner: 'yusufarslan',
+    description: 'Raspberry Pi tabanlı ev otomasyon projesi. Sıcaklık, nem, hava kalitesi sensörleri + Grafana dashboard.',
+    visibility: 'public',
+    members: [
+      { user: 'burakhan', role: 'contributor' },
+      { user: 'batuhan_dev', role: 'contributor' },
+      { user: 'kerembal', role: 'tester' },
+    ]
+  },
+  {
+    name: 'Edtech Startup MVP', entity_type: 'project', owner: 'omerfaruk',
+    description: 'Eğitim teknolojisi startup MVP\'si. Gamification, adaptive learning, LMS entegrasyonu.',
+    visibility: 'followers',
+    members: [
+      { user: 'nurayildiz', role: 'maintainer' },
+      { user: 'gulcinkara', role: 'contributor' },
+      { user: 'ali_celik', role: 'contributor' },
+      { user: 'zeynepozturk', role: 'contributor' },
+    ]
+  },
+]
+
+entities = {}
+ENTITIES_DATA.each do |data|
+  entity = NexusEntities::Entity.create!(
+    name: data[:name],
+    entity_type: data[:entity_type],
+    description: data[:description],
+    location: data[:location],
+    website: data[:website],
+    visibility: data[:visibility] || 'public',
+    owner: users[data[:owner]],
+    starts_at: data[:starts_at],
+    ends_at: data[:ends_at]
+  )
+
+  # Owner membership
+  NexusEntities::EntityMembership.create!(
+    entity: entity, user: users[data[:owner]], role: 'owner',
+    started_at: entity.created_at, visibility: 'public'
+  )
+
+  # Other members
+  (data[:members] || []).each do |member_data|
+    NexusEntities::EntityMembership.create!(
+      entity: entity, user: users[member_data[:user]], role: member_data[:role],
+      started_at: entity.created_at + rand(1..72).hours, visibility: 'public'
+    )
+  end
+
+  entities[data[:name]] = entity
+  print '.'
+end
+
+# Entity Connections
+connections_data = [
+  { source: 'Istanbul Tech Summit 2026', target: 'Kolektif House Levent', type: 'located_at' },
+  { source: 'Istanbul Tech Summit 2026', target: 'CodeCraft Studios', type: 'sponsored_by' },
+  { source: 'Istanbul Tech Summit 2026', target: 'NovaTech AI', type: 'sponsored_by' },
+  { source: 'Women in Tech Meetup', target: 'NovaTech AI', type: 'organized_by' },
+  { source: 'SosyalMedya Platform', target: 'CodeCraft Studios', type: 'part_of' },
+  { source: 'Pixel Indie Games', target: 'Game Jam 48h', type: 'partnered_with' },
+  { source: 'HomeAutomation Pi', target: 'CodeCraft Studios', type: 'partnered_with' },
+  { source: 'Edtech Startup MVP', target: 'NovaTech AI', type: 'partnered_with' },
+]
+
+connections_data.each do |conn|
+  NexusEntities::EntityConnection.create!(
+    source_entity: entities[conn[:source]],
+    target_entity: entities[conn[:target]],
+    connection_type: conn[:type]
+  )
+end
+
+puts "\n✅ Entities: #{NexusEntities::Entity.count}, Members: #{NexusEntities::EntityMembership.count}, Connections: #{NexusEntities::EntityConnection.count}"
+
+# ─────────────────────────────────────────────
 # SUMMARY
 # ─────────────────────────────────────────────
 puts "\n" + "=" * 50
@@ -539,6 +745,9 @@ puts "  Categories:      #{Category.count}"
 puts "  Conversations:   #{Conversation.count}"
 puts "  Messages:        #{Message.count}"
 puts "  Notifications:   #{Notification.count}"
+puts "  Entities:        #{NexusEntities::Entity.count}"
+puts "  Memberships:     #{NexusEntities::EntityMembership.count}"
+puts "  Connections:     #{NexusEntities::EntityConnection.count}"
 puts "=" * 50
 puts "\n🔑 Demo login: engindemir / Password1"
 puts "   All users share the same password: Password1"
